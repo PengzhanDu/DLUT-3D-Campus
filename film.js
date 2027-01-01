@@ -6,8 +6,9 @@
   const error = document.querySelector('.problem');
   const tabs = [el('chapters-tab'), el('map-tab')];
   const entries = [...document.querySelectorAll('[data-at]')];
-  const route = window.flightPath || [];
-  const distance = window.flightDistance || [];
+  let route = [];
+  let distance = [];
+  let loadingRoute = false;
   const times = entries.map(link => Number(link.dataset.at));
   const path = pts => 'M' + pts.map(([x,y]) => x + ' ' + y).join('L');
   const nameAt = n => entries[n].querySelector('span').textContent;
@@ -155,6 +156,7 @@
     if (!film.paused && !film.ended && !el('map').hidden) anim = requestAnimationFrame(tick);
   }
   function selectTab(active) {
+    if (active) loadMap();
     tabs.forEach((tab,i) => {
       el(tab.getAttribute('aria-controls')).hidden = active !== i;
       tab.setAttribute('aria-selected', String(i === active));
@@ -179,7 +181,35 @@
       }
     };
   });
-  if (route.length) {
+  // Start both map requests only when someone approaches or opens the map.
+  const baseMap = document.querySelector('.plan image');
+  baseMap.addEventListener('error', () => baseMap.removeAttribute('href'));
+  function loadMap() {
+    if (!baseMap.hasAttribute('href')) baseMap.setAttribute('href', baseMap.dataset.src);
+    if (route.length || loadingRoute) return;
+    loadingRoute = true;
+    const script = document.createElement('script');
+    script.src = 'route.js';
+    script.onerror = () => {
+      loadingRoute = false;
+      script.remove();
+    };
+    script.onload = () => {
+      loadingRoute = false;
+      if (!window.flightPath || !window.flightDistance) return;
+      route = window.flightPath;
+      distance = window.flightDistance;
+      drawRoute();
+      if (!el('map').hidden) update(true);
+    };
+    document.head.appendChild(script);
+  }
+  tabs[1].addEventListener('pointerenter', loadMap);
+  tabs[1].addEventListener('focus', loadMap);
+
+  function drawRoute() {
+    el('pin').removeAttribute('visibility');
+    el('position').hidden = false;
     const full = path(route);
     el('line').setAttribute('d',full);
     el('line-shadow').setAttribute('d',full);
@@ -203,9 +233,24 @@
       }
       if (best < 150**2) go(frame / 10);
     });
-  } else {
-    tabs[1].hidden = true;
   }
+
+  // The poster and this probe share a single request. Keep the original PNG
+  // for link previews and for browsers that cannot decode the WebP.
+  const cover = new Image();
+  cover.onerror = () => { film.poster = 'linggong-road.png'; };
+  cover.src = film.poster;
+
+  // Keep idle visits media-free. Warm the native player only on intent.
+  function primeVideo() {
+    if (initiated || film.preload !== 'none') return;
+    if (navigator.connection && navigator.connection.saveData) return;
+    film.preload = 'metadata';
+  }
+  start.querySelector('.play').addEventListener('pointerenter', primeVideo);
+  start.addEventListener('focus', primeVideo);
+  start.addEventListener('pointerdown', primeVideo);
+
   function failed() {
     start.hidden = true;
     error.hidden = false;

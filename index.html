@@ -13,10 +13,342 @@
   <meta property="og:image:height" content="1080">
   <meta property="og:url" content="https://pengzhandu.github.io/DLUT-3D-Campus/">
   <link rel="icon" type="image/svg+xml" href="crest.svg">
-  <link rel="preload" as="image" href="linggong-road.png" fetchpriority="high">
-  <link rel="stylesheet" href="film.css?v=9">
-  <script src="route.js" defer></script>
-  <script src="film.js?v=8" defer></script>
+  <link rel="preload" as="image" type="image/webp" href="linggong-road.webp" fetchpriority="high">
+  <!-- Run python inline.py after changes to film.css or film.js. -->
+  <style data-source="film.css">
+/* The player and the navigation share a viewport. Only the place list scrolls. */
+:root {
+  color-scheme: light;
+  --page-height: 100vh;
+  --paper: #fff;
+  --text: #1d1d1f;
+  --subtle: #737378;
+  --blue: #006fc9;
+  --hairline: rgba(60,60,67,.14);
+  --top: env(safe-area-inset-top, 0px);
+  --bottom: env(safe-area-inset-bottom, 0px);
+  --left: env(safe-area-inset-left, 0px);
+  --right: env(safe-area-inset-right, 0px);
+  --bar: clamp(50px, 4vw, 74px);
+  --rail: clamp(260px, 22.5vw, 410px);
+  --gutter: clamp(24px, 2.5vw, 64px);
+  --between: clamp(24px, 4.5vh, 56px);
+  --outside: clamp(24px, 2.6vw, 100px);
+  --room: clamp(20px, 4vh, 64px);
+  --film-height: calc(var(--page-height) - var(--top) - var(--bottom) - var(--room) * 2 - var(--between) - var(--bar));
+  --row: 42px;
+  font: 16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue","PingFang SC","Microsoft YaHei",sans-serif;
+  color: var(--text);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+}
+@supports (height: 100dvh) {
+  :root { --page-height: 100dvh; }
+}
+* { box-sizing: border-box; }
+html, body { width: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: var(--paper); }
+html { height: 100%; }
+body {
+  position: fixed;
+  inset: 0;
+  height: var(--page-height);
+  padding: var(--top) max(var(--outside),var(--right)) var(--bottom) max(var(--outside),var(--left));
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  grid-template-rows: minmax(0,1fr);
+  place-items: center;
+}
+[hidden] { display: none !important; }
+.sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0; }
+a, button { color: inherit; font: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+button { border: 0; padding: 0; cursor: pointer; background: none; }
+a:focus-visible, button:focus-visible { outline: 3px solid #2285db; outline-offset: 3px; }
+button, img, nav { -webkit-user-select: none; user-select: none; }
+.theater {
+  width: min(1800px,100%,calc(var(--film-height) * 16 / 9 + var(--rail) + var(--gutter)));
+  display: grid;
+  grid-template-rows: var(--bar) minmax(0,1fr);
+  gap: var(--between);
+  min-height: 0;
+  max-height: 100%;
+}
+
+/* Keep both supplied marks at their native aspect ratios. */
+header, .brand, nav, nav a { display: flex; align-items: center; }
+header { justify-content: space-between; min-width: 0; gap: 24px; }
+.brand { min-width: 0; gap: clamp(17px,1.6vw,32px); }
+.brand img { display: block; min-width: 0; height: auto; flex-shrink: 1; }
+.school { width: clamp(154px,12.5vw,220px); }
+.motto { width: clamp(230px,19.3vw,349px); }
+.brand > span { width: 1px; height: calc(var(--bar) * .55); flex-shrink: 0; background: #d8dadd; }
+nav { gap: 12px; white-space: nowrap; flex: none; }
+nav a { font-size: 14px; font-weight: 500; gap: 4px; }
+nav a svg { height: 15px; width: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.github { color: #424245; min-height: 40px; margin-right: 16px; }
+.download, .blender {
+  min-height: 36px; padding: 0 18px; border-radius: 22px;
+  background: #0071e3; color: #fff;
+}
+@media (hover:hover) {
+  .github:hover { color: var(--blue); }
+  .download:hover, .blender:hover { background: #0077ed; }
+}
+
+main { display:grid; grid-template-columns:minmax(0,1fr) var(--rail); gap:var(--gutter); min-height:0; }
+#screen {
+  position:relative;
+  align-self:center;
+  width:100%;
+  aspect-ratio: 16/9;
+  border-radius: clamp(12px,1.25vw,22px);
+  overflow:hidden;
+  isolation:isolate;
+  background:#000;
+}
+#film { display:block; position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+#film:fullscreen { width:100%; height:100%; }
+.start, .problem { position:absolute; inset:0; width:100%; height:100%; }
+.start {
+  --offset: clamp(18px,2vw,36px);
+  display:flex;
+  align-items:flex-end;
+  padding:var(--offset);
+  touch-action:manipulation;
+}
+.start:focus-visible { outline-offset:-5px; }
+.play {
+  display:grid;
+  place-items:center;
+  width:clamp(50px,4.1vw,68px);
+  aspect-ratio:1;
+  background:rgba(255,255,255,.89);
+  color:#151516;
+  border-radius:50%;
+  box-shadow:0 1px 6px #0001;
+  transition:transform .18s ease, background-color .18s ease;
+  -webkit-backdrop-filter:blur(16px);
+  backdrop-filter:blur(16px);
+}
+.play-icon { width:45%; fill:currentColor; }
+.again-icon { display:none; width:53%; fill:none; stroke:currentColor; stroke-width:2.1; stroke-linecap:round; stroke-linejoin:round; }
+.replay .play-icon { display:none; }
+.replay .again-icon { display:block; }
+@media (hover:hover) { .start:hover .play { background:#fff; transform:scale(1.06); } }
+.start:active .play { transform:scale(.96); }
+.problem { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; align-content:center; gap:16px; background:#101013ed; color:white; }
+.problem p { width:100%; margin:0; text-align:center; }
+.problem a, .problem button { color:#8fccff; }
+
+aside { display:grid; grid-template-rows:auto minmax(0,1fr); gap:clamp(8px,1vw,18px); min-height:0; min-width:0; }
+.switch {
+  display:grid;
+  grid-auto-columns:1fr;
+  grid-auto-flow:column;
+  height:clamp(36px,2.7vw,44px);
+  border-radius:12px;
+  padding:3px;
+  background:#f1f1f3;
+}
+.switch button {
+  font-size:clamp(14px,1vw,16px);
+  color:#555559;
+  border-radius:9px;
+  transition:color .15s ease;
+  touch-action:manipulation;
+}
+.switch [aria-selected=true] {
+  color:#171718;
+  font-weight:600;
+  background:white;
+  box-shadow:0 1px 4px #00000015,0 0 0 .5px #00000007;
+}
+.contents { min-height:0; min-width:0; position:relative; }
+#chapters, #map { position:absolute; inset:0; }
+#chapters {
+  overflow-x:hidden;
+  overflow-y:auto;
+  overscroll-behavior-y:none;
+  -webkit-overflow-scrolling:touch;
+  touch-action:pan-y pinch-zoom;
+}
+/* Keep the gutter in place so hovering never shifts the times. */
+@media (any-hover:hover) {
+  aside { --thumb:transparent; }
+  aside:hover { --thumb:rgba(60,60,67,.27); }
+  #chapters::-webkit-scrollbar { width:10px; background:transparent; }
+  #chapters::-webkit-scrollbar-button { display:none; }
+  #chapters::-webkit-scrollbar-thumb {
+    border:2px solid transparent;
+    border-radius:10px;
+    background:var(--thumb) padding-box;
+  }
+  #chapters::-webkit-scrollbar-thumb:hover { background-color:rgba(60,60,67,.45); }
+  #chapters::-webkit-scrollbar-thumb:active { background-color:rgba(60,60,67,.60); }
+  @supports not selector(::-webkit-scrollbar) {
+    #chapters { scrollbar-width:thin; scrollbar-color:var(--thumb) transparent; }
+  }
+}
+ol { list-style:none; margin:0; padding:0; min-height:100%; display:flex; flex-direction:column; }
+li { flex:1 0 var(--row); min-height:var(--row); display:flex; }
+li + li { border-top:1px solid var(--hairline); }
+li a {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex:1;
+  gap:8px;
+  padding:0 5px;
+  color:var(--text);
+  font-size:clamp(15px,1.13vw,19px);
+  letter-spacing:.005em;
+}
+li a:focus-visible { outline-offset:-3px; border-radius:5px; }
+li a span { display:flex; align-items:center; }
+li time { font-size:.89em; font-weight:400; letter-spacing:.012em; font-variant-numeric:tabular-nums; color:var(--subtle); }
+li a[aria-current] { color:var(--blue); font-weight:600; }
+li a[aria-current] time { color:inherit; font-weight:500; }
+li a[aria-current] span::before {
+  display:inline-block;
+  content:"";
+  width:.75em;
+  height:.86em;
+  margin-right:.54em;
+  background:currentColor;
+  clip-path:polygon(8% 2%,98% 50%,8% 98%);
+}
+.playing li a[aria-current] span::before {
+  --bar-fill:linear-gradient(currentColor,currentColor);
+  clip-path:none;
+  background:var(--bar-fill) left center, var(--bar-fill) center, var(--bar-fill) right center;
+  background-repeat:no-repeat;
+  background-size:20% 50%,20% 100%,20% 65%;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .playing li a[aria-current] span::before {
+    animation:equalizer 1.35s ease-in-out infinite;
+  }
+}
+@keyframes equalizer {
+  0%,100% { background-size:20% 50%,20% 100%,20% 65%; }
+  16%     { background-size:20% 90%,20% 55%,20% 30%; }
+  33%     { background-size:20% 35%,20% 75%,20% 95%; }
+  50%     { background-size:20% 70%,20% 30%,20% 55%; }
+  67%     { background-size:20% 100%,20% 80%,20% 35%; }
+  83%     { background-size:20% 30%,20% 55%,20% 85%; }
+}
+@media (hover:hover) { li a:hover, li a:hover time { color:var(--blue); } }
+li a:active { opacity:.55; }
+
+#map { overflow:hidden; background:#f5f6f8; border-radius:15px; }
+.plan { display:block; width:100%; height:100%; cursor:crosshair; touch-action:manipulation; }
+.north {
+  position:absolute; right:12px; top:10px;
+  display:grid; justify-items:center; gap:2px; font-weight:600; font-size:10px;
+  pointer-events:none; color:#384655;
+}
+.north svg { width:10px; fill:currentColor; }
+.place {
+  position:absolute; left:14px; bottom:14px;
+  display:grid; gap:3px; padding:7px 9px; pointer-events:none;
+  background:#ffffffdf; border-radius:10px;
+}
+.place strong { font-size:14px; font-weight:600; }
+#position { color:#585862; font-size:12px; font-variant-numeric:tabular-nums; }
+
+/* Keep the video visible in short, wide in-app browser windows. */
+@media (max-height:610px) and (orientation:landscape) {
+  :root { --outside:18px; --bar:42px; --room:10px; --between:12px; --gutter:20px; --row:40px; }
+  .school { width:134px; }
+  .motto { width:189px; }
+  .brand { gap:14px; }
+  .github { margin-right:6px; }
+  .download, .blender { min-height:32px; font-size:13px; padding:0 15px; }
+  .switch { height:33px; border-radius:10px; }
+  .switch button { font-size:13px; border-radius:8px; }
+  li a { font-size:14px; }
+  .place { bottom:5px; left:6px; padding:4px 6px; gap:0; }
+  .place strong { font-size:12px; }
+  .place span { font-size:11px; }
+  #screen { border-radius:10px; }
+  .start { --offset:14px; }
+  .play { width:42px; }
+}
+@media (max-height:610px) and (orientation:landscape) and (max-width:1000px) {
+  :root { --rail:clamp(186px,24vw,235px); }
+}
+
+@media (max-width:1000px) and (max-aspect-ratio:13/11), (max-aspect-ratio:1/1) {
+  :root { --outside:0px; --bar:80px; --row:48px; --between:0px; --edge:clamp(16px,4.5vw,36px); }
+  .theater { width:100%; height:100%; }
+  header { padding-inline:var(--edge); }
+  main { grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); gap:0; }
+  #screen { width:calc(100% - 2 * var(--edge)); justify-self:center; }
+  aside { gap:9px; padding:22px var(--edge) 0; }
+  .switch { height:40px; }
+  .switch button { font-size:15px; }
+  li a { font-size:16px; }
+  #chapters { padding-bottom:6px; }
+  #map { bottom:var(--edge); }
+}
+@media (max-width:660px) and (max-aspect-ratio:13/11) {
+  :root { --bar:clamp(60px,16.8vw,78px); --row:46px; --edge:clamp(16px,5vw,26px); }
+  #screen { width:100%; border-radius:0; }
+  .start { --offset:clamp(11px,3.4vw,19px); }
+  .play { width:clamp(36px,9.8vw,50px); }
+  aside { padding-top:18px; gap:7px; }
+  .switch { height:38px; }
+  .switch button { font-size:14px; }
+  li a { padding:0 3px; }
+  li time { font-size:14px; }
+  .place { bottom:8px; left:9px; }
+  #chapters { padding-bottom:8px; }
+}
+
+/* Leave room for both phone links and keep their full-height tap targets. */
+@media (max-width:720px), (max-width:1024px) and (pointer:coarse), (max-width:1000px) and (max-height:470px) {
+  header { gap:clamp(9px,3.1vw,23px); }
+  .brand .motto, .brand > span { display:none; }
+  .school { width:clamp(85px,24.8vw,132px); }
+  nav { gap:clamp(7px,2.85vw,18px); }
+  nav a { min-width:44px; min-height:44px; justify-content:center; gap:1px; }
+  .blender { display:none; }
+  .github, .github:hover, .download, .download:hover {
+    min-height:44px; padding:0; margin:0; background:transparent; color:var(--blue);
+  }
+  .github {
+    gap:2px;
+    font:500 clamp(12.5px,3.5vw,14px)/1.45 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+  }
+  .github svg { display:block; flex:none; width:1.12em; height:1.12em; stroke-width:1.8; }
+  .download { font-size:clamp(12px,3.32vw,14px); }
+  nav a:active { opacity:.7; }
+}
+@media (max-width:720px) and (max-aspect-ratio:13/11) {
+  header { padding-inline:clamp(8px,2.65vw,18px); }
+}
+@media (max-width:355px) {
+  header { gap:7px; padding-inline:8px; }
+  nav { gap:8px; }
+}
+@media (max-height:470px) and (orientation:landscape) {
+  .school { width:123px; }
+}
+@media (max-width:600px) and (min-aspect-ratio:13/11) {
+  :root { --rail:182px; --gutter:12px; --outside:10px; --row:36px; }
+  li a { padding:0 1px; font-size:13px; }
+  .switch { height:31px; }
+}
+@media (max-width:900px) and (max-height:610px) and (min-aspect-ratio:13/11) {
+  li a.long-name { gap:4px; padding-inline:2px; }
+  li a.long-name span {
+    font-size:clamp(12px, calc((var(--rail) - 51px) / 11.5), 1em);
+    letter-spacing:-.02em;
+    line-height:1.2;
+  }
+}
+@media (prefers-reduced-motion:reduce) { * { transition:none!important; } }
+  </style>
 </head>
 <body>
   <div class="theater">
@@ -25,7 +357,7 @@
       <div class="brand">
         <img class="school" src="dlut.png" width="409" height="127" alt="大连理工大学" draggable="false">
         <span aria-hidden="true"></span>
-        <img class="motto" src="motto.png" width="805" height="82" alt="海纳百川，自强不息，厚德笃学，知行合一" draggable="false">
+        <img class="motto" loading="lazy" src="motto.png" width="805" height="82" alt="海纳百川，自强不息，厚德笃学，知行合一" draggable="false">
       </div>
       <nav id="actions" aria-label="项目与下载">
         <a class="github" href="https://github.com/PengzhanDu/DLUT-3D-Campus" target="_blank" rel="noopener">GitHub<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 15 15 5M5 5h10v10"/></svg></a>
@@ -36,7 +368,7 @@
 
     <main>
       <section id="screen" aria-label="影片">
-        <video id="film" width="1920" height="1080" poster="linggong-road.png" controls playsinline webkit-playsinline x5-playsinline preload="none" aria-label="凌工路二号 · 大连理工大学三维航拍" aria-describedby="shortcuts" aria-keyshortcuts="Space Enter ArrowLeft ArrowRight ArrowUp ArrowDown" src="凌工路二号.mp4">
+        <video id="film" width="1920" height="1080" poster="linggong-road.webp" controls playsinline webkit-playsinline x5-playsinline preload="none" aria-label="凌工路二号 · 大连理工大学三维航拍" aria-describedby="shortcuts" aria-keyshortcuts="Space Enter ArrowLeft ArrowRight ArrowUp ArrowDown" src="凌工路二号.mp4">
           <a href="https://github.com/PengzhanDu/DLUT-3D-Campus/releases/download/v2.0.0/Linggong-Road-No2.mp4">下载《凌工路二号》</a>
         </video>
         <span class="sr-only" id="shortcuts">空格暂停或继续，左右方向键后退或前进五秒，上下方向键调节音量，回车切换全屏。</span>
@@ -89,19 +421,412 @@
 
           <section id="map" role="tabpanel" aria-labelledby="map-tab" hidden>
             <svg viewBox="-1110 -1060 1810 2420" class="plan" role="img" aria-label="相机沿校园航线移动。图中上方为北。">
-              <image href="campus.svg?v=3" x="-1110" y="-1060" width="1810" height="2420"/>
+              <image data-src="campus.svg?v=3" x="-1110" y="-1060" width="1810" height="2420"/>
               <path id="line-shadow" stroke="white" stroke-width="31" fill="none" stroke-linejoin="round"/>
               <path id="line" stroke="#92aec6" stroke-width="14" stroke-linejoin="round" fill="none"/>
               <path id="flown" stroke="#0075d1" stroke-linecap="round" stroke-linejoin="round" stroke-width="19" fill="none"/>
               <g id="stops" fill="white" stroke="#6a879f" stroke-width="10"></g>
-              <g id="pin"><circle r="86" fill="#008aff" opacity=".19"/><circle r="38" stroke="white" stroke-width="13" fill="#0075d1"/></g>
+              <g id="pin" visibility="hidden"><circle r="86" fill="#008aff" opacity=".19"/><circle r="38" stroke="white" stroke-width="13" fill="#0075d1"/></g>
             </svg>
             <div class="north" aria-hidden="true">N<svg viewBox="0 0 12 16"><path d="M6 1 11 15 6 12 1 15Z"/></svg></div>
-            <div class="place"><strong id="here">凌水湖与彩虹桥</strong><span id="position">0.00 / 7.15 km</span></div>
+            <div class="place"><strong id="here">凌水湖与彩虹桥</strong><span id="position" hidden>0.00 / 7.15 km</span></div>
           </section>
         </div>
       </aside>
     </main>
   </div>
+  <script data-source="film.js">
+(() => {
+  'use strict';
+  const el = id => document.getElementById(id);
+  const film = el('film');
+  const start = document.querySelector('.start');
+  const error = document.querySelector('.problem');
+  const tabs = [el('chapters-tab'), el('map-tab')];
+  const entries = [...document.querySelectorAll('[data-at]')];
+  let route = [];
+  let distance = [];
+  let loadingRoute = false;
+  const times = entries.map(link => Number(link.dataset.at));
+  const path = pts => 'M' + pts.map(([x,y]) => x + ' ' + y).join('L');
+  const nameAt = n => entries[n].querySelector('span').textContent;
+  const list = el('chapters');
+  const navigation = list.closest('aside');
+
+  // Some in-app browsers report the maximum screen height for 100vh.
+  const viewport = window.visualViewport;
+  function fitViewport() {
+    if (document.fullscreenElement || film.webkitDisplayingFullscreen) return;
+    if (viewport && Math.abs(viewport.scale - 1) > .01) return;
+    const h = Math.floor((viewport && viewport.height) || innerHeight);
+    if (h) document.documentElement.style.setProperty('--page-height', h + 'px');
+  }
+  window.addEventListener('resize', fitViewport);
+  window.addEventListener('pageshow', fitViewport);
+  document.addEventListener('fullscreenchange', fitViewport);
+  film.addEventListener('webkitendfullscreen', fitViewport);
+  if (viewport) viewport.addEventListener('resize', fitViewport);
+  fitViewport();
+
+  // Only scroll the list. Track our own writes so momentum and scrollbar
+  // drags interrupt the animation, but the animation never interrupts itself.
+  let selected = -1;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let followFrame = 0;
+  let followTarget = 0;
+  let lastTop = list.scrollTop;
+  let resumeTimer = 0;
+  let dragging = false;
+  let touching = false;
+  let lastY = 0;
+  function stopFollowing() {
+    cancelAnimationFrame(followFrame);
+    followFrame = 0;
+  }
+  function allowFollowing() {
+    clearTimeout(resumeTimer);
+    resumeTimer = 0;
+  }
+  function browseList() {
+    stopFollowing();
+    clearTimeout(resumeTimer);
+    resumeTimer = setTimeout(() => {
+      resumeTimer = 0;
+      if (!film.paused && !film.ended) showCurrent(selected);
+    }, 4000);
+  }
+  list.addEventListener('scroll', () => {
+    if (list.hidden || Math.abs(list.scrollTop - lastTop) < .5) return;
+    lastTop = list.scrollTop;
+    browseList();
+  }, {passive:true});
+  list.addEventListener('wheel', browseList, {passive:true});
+  list.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch' || e.button !== 0) return;
+    dragging = true;
+    browseList();
+  });
+  for (const evt of ['pointerup','pointercancel','blur']) {
+    window.addEventListener(evt, () => {
+      if (!dragging) return;
+      dragging = false;
+      browseList();
+    });
+  }
+  list.addEventListener('touchstart', e => {
+    browseList();
+    touching = true;
+    lastY = e.touches[0].clientY;
+  }, {passive:true});
+  const chainGuard = !CSS.supports('overscroll-behavior-y', 'contain');
+  list.addEventListener('touchmove', e => {
+    if (e.touches.length !== 1) return;
+    const y = e.touches[0].clientY;
+    const atTop = list.scrollTop <= 0 && y > lastY;
+    const atBottom = list.scrollTop + list.clientHeight >= list.scrollHeight - 1 && y < lastY;
+    if (chainGuard && e.cancelable && (atTop || atBottom)) e.preventDefault();
+    lastY = y;
+  }, {passive:!chainGuard});
+  for (const evt of ['touchend','touchcancel']) {
+    list.addEventListener(evt, e => {
+      touching = e.touches.length > 0;
+      browseList();
+    }, {passive:true});
+  }
+  function showCurrent(index, instant = false) {
+    if (index < 0 || resumeTimer || touching || dragging || list.hidden || !list.clientHeight) return;
+    const pane = list.getBoundingClientRect();
+    const row = entries[index].getBoundingClientRect();
+    const from = list.scrollTop;
+    const centered = from + (row.top + row.bottom - pane.top - pane.bottom) / 2;
+    const to = Math.max(0, Math.min(list.scrollHeight - list.clientHeight, centered));
+    if (!instant && followFrame && Math.abs(to - followTarget) < 1) return;
+    stopFollowing();
+    lastTop = from;
+    if (Math.abs(to - from) < .75) return;
+    function place(top) {
+      list.scrollTop = top;
+      lastTop = list.scrollTop;
+    }
+    if (instant || reducedMotion.matches) return place(to);
+    followTarget = to;
+    const startTime = performance.now();
+    function step(now) {
+      if (list.hidden) return stopFollowing();
+      if (Math.abs(list.scrollTop - lastTop) >= .5) return browseList();
+      const t = Math.min(1, Math.max(0, (now - startTime) / 300));
+      place(from + (to - from) * (1 - (1 - t) ** 3));
+      followFrame = t < 1 ? requestAnimationFrame(step) : 0;
+    }
+    followFrame = requestAnimationFrame(step);
+  }
+  if (window.ResizeObserver) {
+    new ResizeObserver(() => showCurrent(selected, true)).observe(list);
+  }
+  let frameKey = -1;
+  let anim = 0;
+  let initiated = false;
+  let requested = 0;
+  function update(force = false) {
+    let t = initiated ? film.currentTime : requested;
+    let index = 0;
+    while (index + 1 < times.length && t + .001 >= times[index + 1]) index++;
+    if (index !== selected || force) {
+      entries.forEach((a,i) => {
+        if (i === index) a.setAttribute('aria-current', 'true');
+        else a.removeAttribute('aria-current');
+      });
+      el('here').textContent = nameAt(index);
+      if (index !== selected) showCurrent(index, selected < 0);
+      selected = index;
+    }
+    if (el('map').hidden || !route.length) return;
+    const n = Math.max(0, Math.min(route.length - 1, Math.round(t * 10)));
+    if (n === frameKey && !force) return;
+    frameKey = n;
+    el('pin').setAttribute('transform', 'translate(' + route[n].join(' ') + ')');
+    el('flown').setAttribute('d', path(route.slice(0, n + 1)));
+    el('position').textContent = (distance[n] / 1000).toFixed(2) + ' / 7.15 km';
+  }
+  function tick() {
+    cancelAnimationFrame(anim);
+    update();
+    if (!film.paused && !film.ended && !el('map').hidden) anim = requestAnimationFrame(tick);
+  }
+  function selectTab(active) {
+    if (active) loadMap();
+    tabs.forEach((tab,i) => {
+      el(tab.getAttribute('aria-controls')).hidden = active !== i;
+      tab.setAttribute('aria-selected', String(i === active));
+      tab.tabIndex = i === active ? 0 : -1;
+    });
+    update(true);
+    if (active) stopFollowing();
+    else showCurrent(selected, true);
+    tick();
+  }
+  tabs.forEach((tab,i) => {
+    tab.onclick = () => {
+      selectTab(i);
+      tab.focus({preventScroll:true});
+    };
+    tab.onkeydown = e => {
+      if (e.key === 'Home' || e.key === 'End') {
+        e.preventDefault();
+        const next = e.key === 'End' ? 1 : 0;
+        tabs[next].focus({preventScroll:true});
+        selectTab(next);
+      }
+    };
+  });
+  // Start both map requests only when someone approaches or opens the map.
+  const baseMap = document.querySelector('.plan image');
+  baseMap.addEventListener('error', () => baseMap.removeAttribute('href'));
+  function loadMap() {
+    if (!baseMap.hasAttribute('href')) baseMap.setAttribute('href', baseMap.dataset.src);
+    if (route.length || loadingRoute) return;
+    loadingRoute = true;
+    const script = document.createElement('script');
+    script.src = 'route.js';
+    script.onerror = () => {
+      loadingRoute = false;
+      script.remove();
+    };
+    script.onload = () => {
+      loadingRoute = false;
+      if (!window.flightPath || !window.flightDistance) return;
+      route = window.flightPath;
+      distance = window.flightDistance;
+      drawRoute();
+      if (!el('map').hidden) update(true);
+    };
+    document.head.appendChild(script);
+  }
+  tabs[1].addEventListener('pointerenter', loadMap);
+  tabs[1].addEventListener('focus', loadMap);
+
+  function drawRoute() {
+    el('pin').removeAttribute('visibility');
+    el('position').hidden = false;
+    const full = path(route);
+    el('line').setAttribute('d',full);
+    el('line-shadow').setAttribute('d',full);
+    for (const t of times) {
+      const [x,y] = route[Math.round(t*10)];
+      const point = document.createElementNS('http://www.w3.org/2000/svg','circle');
+      point.setAttribute('cx',x);
+      point.setAttribute('cy',y);
+      point.setAttribute('r',24);
+      el('stops').appendChild(point);
+    }
+    const plan = document.querySelector('.plan');
+    plan.addEventListener('click', e => {
+      const pt = new DOMPoint(e.clientX,e.clientY).matrixTransform(plan.getScreenCTM().inverse());
+      let best = Infinity;
+      let frame = 0;
+      for (let i = 0; i < route.length; i++) {
+        const [x,y] = route[i];
+        const d = (x-pt.x)**2 + (y-pt.y)**2;
+        if (d < best) { best = d; frame = i; }
+      }
+      if (best < 150**2) go(frame / 10);
+    });
+  }
+
+  // The poster and this probe share a single request. Keep the original PNG
+  // for link previews and for browsers that cannot decode the WebP.
+  const cover = new Image();
+  cover.onerror = () => { film.poster = 'linggong-road.png'; };
+  cover.src = film.poster;
+
+  // Keep idle visits media-free. Warm the native player only on intent.
+  function primeVideo() {
+    if (initiated || film.preload !== 'none') return;
+    if (navigator.connection && navigator.connection.saveData) return;
+    film.preload = 'metadata';
+  }
+  start.querySelector('.play').addEventListener('pointerenter', primeVideo);
+  start.addEventListener('focus', primeVideo);
+  start.addEventListener('pointerdown', primeVideo);
+
+  function failed() {
+    start.hidden = true;
+    error.hidden = false;
+    film.controls = false;
+  }
+  function play(t) {
+    requested = Math.max(0, Math.min(131.6,t));
+    error.hidden = true;
+    start.classList.remove('replay');
+    start.setAttribute('aria-label','播放《凌工路二号》');
+    start.hidden = true;
+    film.controls = true;
+    initiated = true;
+    if (Math.abs(film.currentTime - requested) > .01 || film.ended) film.currentTime = requested;
+    const promise = film.play();
+    if (promise) promise.catch(reason => {
+      if (reason.name === 'AbortError') return;
+      if (reason.name === 'NotAllowedError') {
+        start.hidden = false;
+        film.controls = false;
+        initiated = false;
+        update(true);
+      } else failed();
+    });
+    update(true);
+  }
+  // Selecting a stop hands the keyboard back to the movie. Tabbing into
+  // the browser's media controls must still allow native button activation.
+  let nativeControls = false;
+  function focusFilm() {
+    nativeControls = false;
+    film.focus({preventScroll:true});
+  }
+  function go(t) {
+    allowFollowing();
+    history.replaceState(null,'','#t=' + t);
+    play(t);
+    focusFilm();
+    showCurrent(selected);
+  }
+  entries.forEach((link,i) => {
+    // Also expose each stop to Tab in WebKit's controls-only navigation mode.
+    link.tabIndex = 0;
+    link.addEventListener('click',e => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      go(times[i]);
+    });
+  });
+  film.addEventListener('error', failed);
+  film.addEventListener('timeupdate', () => update());
+  film.addEventListener('seeked', () => {
+    update(true);
+    showCurrent(selected);
+  });
+  film.addEventListener('playing', () => {
+    document.body.classList.add('playing');
+    tick();
+    showCurrent(selected);
+  });
+  for (const event of ['pause', 'waiting', 'ended', 'error']) {
+    film.addEventListener(event, () => {
+      document.body.classList.remove('playing');
+      cancelAnimationFrame(anim);
+      update(true);
+    });
+  }
+  film.addEventListener('ended',() => {
+    requested = 0;
+    start.classList.add('replay');
+    start.setAttribute('aria-label','重新播放《凌工路二号》');
+    film.controls = false;
+    start.hidden = false;
+    history.replaceState(null,'',location.pathname);
+  });
+  el('retry').onclick = () => { film.load(); play(requested); focusFilm(); };
+  start.onclick = () => {
+    if (film.ended) allowFollowing();
+    play(requested);
+    focusFilm();
+  };
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else if (film.webkitDisplayingFullscreen) film.webkitExitFullscreen();
+      else if (film.requestFullscreen && document.fullscreenEnabled !== false) await film.requestFullscreen();
+      else if (film.webkitEnterFullscreen) film.webkitEnterFullscreen();
+    } catch {
+      // The host may block fullscreen. Keep inline playback uninterrupted.
+    }
+  }
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Tab') {
+      nativeControls = true;
+      return;
+    }
+    if (e.defaultPrevented || e.isComposing || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    const key = e.code === 'Space' ? ' ' : e.key;
+    const arrow = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(key);
+    if (!arrow && key !== ' ' && key !== 'Enter') return;
+    const inNavigation = arrow && navigation.contains(e.target);
+    if (!inNavigation && e.target !== document.body && (e.target !== film || nativeControls)) return;
+    if (!error.hidden || (!start.hidden && arrow && !inNavigation)) return;
+    // Capture handled shortcuts before the native video controls act on them.
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.repeat && (key === ' ' || key === 'Enter')) return;
+    if (key === 'Enter' && (start.hidden || document.fullscreenElement || film.webkitDisplayingFullscreen)) {
+      toggleFullscreen();
+    } else if (!start.hidden && !arrow) {
+      start.click();
+    } else if (key === ' ') {
+      if (film.paused) play(film.currentTime);
+      else film.pause();
+    } else if (key === 'ArrowLeft' || key === 'ArrowRight') {
+      const end = Number.isFinite(film.duration) ? film.duration : 131.6;
+      const next = (start.hidden ? film.currentTime : requested) + (key === 'ArrowLeft' ? -5 : 5);
+      const target = Math.max(0, Math.min(end, next));
+      if (!start.hidden) requested = target;
+      film.currentTime = target;
+      update();
+    } else {
+      const percent = Math.round(film.volume * 100) + (key === 'ArrowUp' ? 5 : -5);
+      film.volume = Math.max(0, Math.min(100, percent)) / 100;
+      if (key === 'ArrowUp') film.muted = false;
+    }
+  }, true);
+  function hashTime() {
+    const match = location.hash.match(/^#t=(\d+(?:\.\d+)?)$/);
+    return match ? Math.min(131.6, Number(match[1])) : 0;
+  }
+  film.controls = false;
+  start.hidden = false;
+  requested = hashTime();
+  window.addEventListener('hashchange', () => { allowFollowing(); play(hashTime()); });
+  update(true);
+  if (requested || document.referrer.startsWith('https://github.com/')) play(requested);
+})();
+  </script>
 </body>
 </html>

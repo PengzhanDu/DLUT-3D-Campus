@@ -251,189 +251,358 @@
   start.addEventListener('focus', primeVideo);
   start.addEventListener('pointerdown', primeVideo);
 
-  // One media element, no secondary request until the viewer chooses it.
-  const hd = film.getAttribute('src');
-  const tip = el('quality-tip');
-  const reason = el('quality-reason');
-  const change = el('change-stream');
-  const alternate = el('alternate');
-  let low = false;
+  // A single video element keeps the audio, volume and keyboard focus intact.
+  const screen = el('screen');
+  const bar = el('transport');
+  const settings = el('settings');
+  const options = el('options');
+  const timeline = el('timeline');
+  const volume = el('volume');
+  const sources = {1080:film.getAttribute('src'), 720:film.dataset.sdSrc};
+  let quality = '1080';
   let pendingTime = null;
-  let waitingSince = null;
-  let lastStall = -Infinity;
-  let rebuffering = false;
-  let quietUntil = 0;
-  let waitTimer = 0;
-  let hideTimer = 0;
+  let hold = null;
+  let idleTimer = 0;
+
+  // Suggest a downgrade only during one uninterrupted 1080p wait. The menu
+  // remains available independently of this one-way suggestion.
+  const tip = el('quality-tip');
+  const lower = el('lower');
+  const waitLimit = 3500;
+  let blockedSince = null;
+  let slowTimer = 0;
+  let dismissed = false;
+  function hideSuggestion() {
+    tip.hidden = true;
+    lower.hidden = true;
+    screen.classList.remove('suggesting');
+  }
+  function clearWait() {
+    clearTimeout(slowTimer);
+    blockedSince = null;
+    dismissed = false;
+    hideSuggestion();
+  }
+  function checkWait() {
+    clearTimeout(slowTimer);
+    if (quality !== '1080' || dismissed) return;
+    const failed = !error.hidden;
+    if (!failed && (!initiated || film.paused || film.ended || film.readyState >= 3)) return clearWait();
+    const now = performance.now();
+    if (blockedSince === null) blockedSince = now;
+    const remaining = waitLimit - (now - blockedSince);
+    if (remaining > 0) {
+      slowTimer = setTimeout(checkWait, Math.ceil(remaining));
+      return;
+    }
+    if (failed) {
+      lower.hidden = false;
+    } else if (settings.hidden) {
+      tip.hidden = false;
+      screen.classList.add('suggesting');
+      reveal();
+    }
+  }
+  for (const event of ['play','waiting','stalled','seeking']) film.addEventListener(event,checkWait);
+  for (const event of ['playing','canplay','ended']) film.addEventListener(event,clearWait);
+  film.addEventListener('pause', () => {
+    if (film.paused && !film.error) clearWait();
+  });
+  film.addEventListener('timeupdate', () => {
+    if (blockedSince !== null && !film.error && film.readyState >= 3 && !film.seeking) clearWait();
+  });
+  function dismissSuggestion() {
+    clearTimeout(slowTimer);
+    dismissed = true;
+    hideSuggestion();
+  }
+  el('dismiss-tip').onclick = () => {
+    dismissSuggestion();
+    focusFilm();
+    reveal();
+  };
+  el('change-stream').onclick = () => {
+    changeQuality('720');
+    focusFilm();
+  };
 
   function position() {
     return pendingTime ?? (initiated ? film.currentTime : requested);
   }
   function seek(t) {
+    clearWait();
     pendingTime = film.readyState ? null : t;
     film.currentTime = t;
+    renderTime();
   }
   film.addEventListener('loadedmetadata', () => {
-    if (pendingTime === null) return;
-    if (Math.abs(film.currentTime - pendingTime) > .01) film.currentTime = pendingTime;
-    if (!film.paused || !film.seeking) pendingTime = null;
+    if (pendingTime !== null) {
+      const t = pendingTime;
+      if (Math.abs(film.currentTime - t) > .01) film.currentTime = t;
+      if (!film.paused || !film.seeking) pendingTime = null;
+    }
+    renderTime();
   });
   film.addEventListener('seeked', () => {
-    // WebKit can finish the first paused seek at zero after a source change.
+    // Some mobile engines report the first paused seek complete at time zero.
+    // Verify it once before releasing the old frame. A user seek always wins.
     if (pendingTime === null || !film.readyState || film.seeking) return;
     const t = pendingTime;
     pendingTime = null;
     if (film.paused && Math.abs(film.currentTime - t) > .1) film.currentTime = t;
   });
-
-  // Native fullscreen puts the video in the top layer. Use a manual popover
-  // there when supported, keeping the inline layout and native controls intact.
-  function placeTip() {
-    if (!tip.showPopover) return;
-    if (document.fullscreenElement === film && !tip.hidden) {
-      tip.setAttribute('popover','manual');
-      if (!tip.matches(':popover-open')) tip.showPopover();
-    } else {
-      if (tip.matches(':popover-open')) tip.hidePopover();
-      tip.removeAttribute('popover');
-    }
+  function releaseFrame() {
+    if (hold) hold.remove();
+    hold = null;
+    screen.classList.remove('buffering');
   }
-  document.addEventListener('fullscreenchange', placeTip);
-  // In video-only fullscreen Chromium paints the popover but can deliver its
-  // clicks to the video. Handle just the two visible hit targets in that case.
-  film.addEventListener('click', e => {
-    if (document.fullscreenElement !== film || tip.hidden || !tip.hasAttribute('popover')) return;
-    for (const button of tip.querySelectorAll('button')) {
-      const r = button.getBoundingClientRect();
-      if (e.clientX < r.left || e.clientX >= r.right || e.clientY < r.top || e.clientY >= r.bottom) continue;
-      e.preventDefault();
-      e.stopPropagation();
-      button.click();
-      return;
-    }
-  }, true);
-  function hideTip() {
-    clearTimeout(hideTimer);
-    tip.hidden = true;
-    placeTip();
-  }
-  function showTip(message) {
-    if (!initiated || !error.hidden || film.ended || !start.hidden) return;
-    clearTimeout(hideTimer);
-    reason.textContent = message;
-    tip.hidden = false;
-    placeTip();
-  }
-  function stopWaiting() {
-    clearTimeout(waitTimer);
-    waitingSince = null;
-  }
-  function watchBuffer() {
-    if (low || film.paused || film.ended || film.error || waitingSince !== null) return;
-    if (film.readyState >= 3 && !film.seeking) return;
-    // Count only interruptions to continuous playback as repeated stalls.
-    // A slow startup or chapter jump still gets the 2.5 s loading prompt.
-    rebuffering = !film.seeking && film.played.length > 0;
-    waitingSince = performance.now();
-    waitTimer = setTimeout(() => {
-      if (!low && !film.paused && film.readyState < 3 && performance.now() >= quietUntil) {
-        showTip('加载较慢');
-      }
-    }, 2500);
-  }
-  for (const event of ['play','waiting','stalled']) film.addEventListener(event,watchBuffer);
-  film.addEventListener('seeking', () => {
-    watchBuffer();
-    rebuffering = false;
-  });
-  film.addEventListener('playing', () => {
-    const now = performance.now();
-    if (rebuffering && !low && !film.paused && waitingSince !== null && now - waitingSince >= 700) {
-      if (now - lastStall < 20000 && now >= quietUntil && tip.hidden) showTip('播放卡顿');
-      lastStall = now;
-    }
-    stopWaiting();
-    if (!tip.hidden && reason.textContent) {
-      clearTimeout(hideTimer);
-      hideTimer = setTimeout(() => {
-        if (!tip.matches(':focus-within')) hideTip();
-      }, 6000);
-    }
-  });
-  film.addEventListener('pause', () => {
-    stopWaiting();
-    if (film.paused && !film.error) showTip('');
-  });
-  film.addEventListener('play', () => { if (!reason.textContent) hideTip(); });
-  film.addEventListener('ended', () => { stopWaiting(); hideTip(); });
-  el('dismiss-tip').onclick = () => {
-    quietUntil = performance.now() + 45000;
-    hideTip();
-    focusFilm();
-  };
-
-  function switchSource() {
-    const retrying = !error.hidden;
-    const at = retrying ? requested : position();
-    const resume = retrying || !film.paused;
+  function changeQuality(next) {
+    if (next === quality) return;
+    clearWait();
+    const at = position();
+    const playing = !film.paused && !film.ended;
     const rate = film.playbackRate;
-    hideTip();
-    stopWaiting();
-    lastStall = -Infinity;
-    quietUntil = 0;
-    low = !low;
-    change.textContent = alternate.textContent = low ? '切回 1080p' : '切换到 720p';
+    // Keep the last good frame visible during a network seek, without fetching the other source in advance.
+    if (!hold && film.readyState >= 2 && film.videoWidth && !film.seeking && !film.error) {
+      const still = document.createElement('canvas');
+      still.className = 'hold-frame';
+      still.setAttribute('aria-hidden','true');
+      still.width = film.videoWidth;
+      still.height = film.videoHeight;
+      try {
+        still.getContext('2d').drawImage(film,0,0);
+        film.after(still);
+        hold = still;
+      } catch { /* A protected video surface may not support snapshots. */ }
+    }
+    quality = next;
+    el('quality-value').textContent = next + 'p';
+    for (const button of el('quality').querySelectorAll('[data-quality]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.quality === next));
+    }
     requested = at;
-    pendingTime = at;
     error.hidden = true;
-    film.controls = true;
+    pendingTime = at;
     film.preload = 'auto';
-    film.src = low ? film.dataset.sdSrc : hd;
+    film.src = sources[next];
     film.load();
     film.playbackRate = rate;
-    // Keep play() inside the click gesture. A paused change waits for metadata.
-    if (resume) play(at);
-    else { showTip(''); update(true); }
-    focusFilm();
+    screen.classList.add('buffering');
+    // A paused WebKit player can discard seeks issued before loadedmetadata.
+    if (playing) play(at);
+    else { bar.hidden = false; renderTime(); }
   }
-  change.onclick = alternate.onclick = switchSource;
+  for (const event of ['loadeddata','seeked','canplay','playing']) {
+    film.addEventListener(event, () => {
+      if (!film.seeking && film.readyState >= 2 && pendingTime === null) releaseFrame();
+    });
+  }
+  film.addEventListener('waiting', () => {
+    if (!film.paused && !film.error) screen.classList.add('buffering');
+  });
+
+  function label(button, text) {
+    button.setAttribute('aria-label',text);
+    button.title = text;
+  }
+  function formatTime(t) {
+    return Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2,'0');
+  }
+  function renderTime() {
+    const t = position();
+    const duration = Number.isFinite(film.duration) ? film.duration : 131.64;
+    const clock = formatTime(t) + ' / ' + formatTime(duration);
+    if (el('clock').textContent !== clock) {
+      el('clock').textContent = clock;
+      timeline.setAttribute('aria-valuetext',clock);
+    }
+    timeline.max = duration;
+    timeline.value = t;
+    let loaded = t;
+    for (let i = 0; i < film.buffered.length; i++) {
+      if (film.buffered.start(i) <= t && film.buffered.end(i) > t) loaded = film.buffered.end(i);
+    }
+    timeline.style.setProperty('--fill', t / duration * 100 + '%');
+    timeline.style.setProperty('--loaded', loaded / duration * 100 + '%');
+  }
+  timeline.addEventListener('input', () => { seek(timeline.valueAsNumber); update(); });
+  for (const name of ['timeupdate','progress','seeked','emptied']) film.addEventListener(name,renderTime);
+  function renderVolume() {
+    const silent = film.muted || !film.volume;
+    el('mute').classList.toggle('silent', silent);
+    label(el('mute'),silent ? '取消静音' : '静音');
+    volume.value = silent ? 0 : Math.round(film.volume * 100);
+    volume.style.setProperty('--fill', volume.value + '%');
+  }
+  el('mute').onclick = () => {
+    if (!film.volume) { film.volume = .5; film.muted = false; }
+    else film.muted = !film.muted;
+  };
+  volume.oninput = () => {
+    film.volume = volume.valueAsNumber / 100;
+    film.muted = false;
+  };
+  film.addEventListener('volumechange',renderVolume);
+  renderVolume();
+
+  function reveal() {
+    clearTimeout(idleTimer);
+    screen.classList.remove('idle');
+    if (film.paused || !settings.hidden || !tip.hidden || bar.hidden) return;
+    idleTimer = setTimeout(() => {
+      if (!film.paused && settings.hidden && !bar.querySelector(':focus-visible,:active')) {
+        screen.classList.add('idle');
+      }
+    }, 2600);
+  }
+  function renderState() {
+    el('toggle').classList.toggle('running', !film.paused);
+    label(el('toggle'), film.paused ? '播放' : '暂停');
+    if (film.paused && !hold) screen.classList.remove('buffering');
+    reveal();
+  }
+  for (const event of ['play','playing','pause']) film.addEventListener(event,renderState);
+  screen.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') reveal(); });
+  bar.addEventListener('focusin',reveal);
+  bar.addEventListener('focusout',reveal);
+  bar.addEventListener('pointerup',reveal);
+  function togglePlay() {
+    if (film.paused) play(position());
+    else film.pause();
+  }
+  el('toggle').onclick = togglePlay;
+  let touch = false;
+  film.addEventListener('pointerdown', e => { touch = e.pointerType === 'touch'; });
+  film.addEventListener('click', () => {
+    if (!settings.hidden) return closeSettings();
+    if (touch && !film.paused && tip.hidden) {
+      if (screen.classList.contains('idle')) reveal();
+      else screen.classList.add('idle');
+    } else togglePlay();
+  });
+  film.addEventListener('dblclick', () => { if (!touch) toggleFullscreen(); });
+  el('fullscreen').onclick = toggleFullscreen;
+  function renderFullscreen() {
+    const full = !!(document.fullscreenElement || film.webkitDisplayingFullscreen);
+    el('fullscreen').classList.toggle('expanded',full);
+    label(el('fullscreen'),full ? '退出全屏' : '全屏');
+    reveal();
+  }
+  document.addEventListener('fullscreenchange',renderFullscreen);
+  film.addEventListener('webkitendfullscreen',renderFullscreen);
+  renderFullscreen();
+  // Pointer activation should leave Space and arrow keys with the movie.
+  for (const button of bar.querySelectorAll('.control-line button:not(#options)')) {
+    button.addEventListener('click', e => { if (e.detail) focusFilm(); });
+  }
+  for (const input of [timeline,volume]) input.addEventListener('pointerup',focusFilm);
+
+  function openPanel(id, focus) {
+    for (const panel of settings.children) panel.hidden = panel.id !== id;
+    if (!tip.hidden) dismissSuggestion();
+    settings.hidden = false;
+    screen.classList.add('menu-open');
+    options.setAttribute('aria-expanded','true');
+    settings.scrollTop = 0;
+    if (focus) {
+      const panel = el(id);
+      (panel.querySelector('[aria-pressed=true]') || panel.querySelector('button')).focus();
+    }
+    reveal();
+  }
+  function closeSettings() {
+    settings.hidden = true;
+    screen.classList.remove('menu-open');
+    options.setAttribute('aria-expanded','false');
+    reveal();
+  }
+  options.onclick = e => {
+    if (settings.hidden) openPanel('preferences',!e.detail);
+    else closeSettings();
+  };
+  document.addEventListener('pointerdown', e => {
+    if (!settings.hidden && !settings.contains(e.target) && !options.contains(e.target) && e.target !== film) closeSettings();
+  });
+  document.addEventListener('focusin', e => {
+    if (!settings.hidden && !bar.contains(e.target) && e.target !== film) closeSettings();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !settings.hidden) {
+      e.preventDefault();
+      closeSettings();
+      options.focus({preventScroll:true});
+    }
+  });
+  for (const rate of [.25,.5,.75,1,1.25,1.5,1.75,2]) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.rate = rate;
+    button.textContent = rate === 1 ? '正常' : rate + '×';
+    el('speed').append(button);
+  }
+  function renderRate() {
+    const rate = film.playbackRate;
+    el('speed-value').textContent = rate === 1 ? '正常' : rate + '×';
+    for (const button of el('speed').querySelectorAll('[data-rate]')) {
+      button.setAttribute('aria-pressed',String(Number(button.dataset.rate) === rate));
+    }
+  }
+  film.addEventListener('ratechange',renderRate);
+  renderRate();
+  el('pip').hidden = !(document.pictureInPictureEnabled && film.requestPictureInPicture);
+  film.addEventListener('enterpictureinpicture', () => { el('pip').firstChild.nodeValue = '退出画中画'; });
+  film.addEventListener('leavepictureinpicture', () => { el('pip').firstChild.nodeValue = '画中画'; });
+  settings.addEventListener('click', e => {
+    const item = e.target.closest('button,a');
+    if (!item) return;
+    if (item.dataset.panel) return openPanel(item.dataset.panel,!e.detail);
+    if (item.classList.contains('back')) return openPanel('preferences',!e.detail);
+    closeSettings();
+    if (item.dataset.quality) changeQuality(item.dataset.quality);
+    if (item.dataset.rate) film.playbackRate = Number(item.dataset.rate);
+    if (item.id === 'pip') {
+      const change = document.pictureInPictureElement ? document.exitPictureInPicture() : film.requestPictureInPicture();
+      change.catch(() => {});
+    }
+    focusFilm();
+  });
 
   function failed() {
     requested = position();
-    stopWaiting();
-    hideTip();
+    releaseFrame();
+    closeSettings();
+    bar.hidden = true;
     start.hidden = true;
+    hideSuggestion();
     error.hidden = false;
-    film.controls = false;
+    checkWait();
   }
   function play(t) {
+    if (!error.hidden) clearWait();
     requested = Math.max(0, Math.min(131.6,t));
     error.hidden = true;
     start.classList.remove('replay');
     start.setAttribute('aria-label','播放《凌工路二号》');
     start.hidden = true;
-    film.controls = true;
+    bar.hidden = false;
+    closeSettings();
     initiated = true;
     if (Math.abs(position() - requested) > .01 || film.ended || !film.readyState) seek(requested);
     const promise = film.play();
     if (promise) promise.catch(reason => {
       if (reason.name === 'AbortError') return;
       if (reason.name === 'NotAllowedError') {
-        stopWaiting();
-        hideTip();
+        clearWait();
         start.hidden = false;
-        film.controls = false;
+        bar.hidden = true;
+        releaseFrame();
         initiated = false;
         update(true);
       } else failed();
     });
     update(true);
   }
-  // Selecting a stop hands the keyboard back to the movie. Tabbing into
-  // the browser's media controls must still allow native button activation.
-  let nativeControls = false;
   function focusFilm() {
-    nativeControls = false;
     film.focus({preventScroll:true});
   }
   function go(t) {
@@ -474,10 +643,13 @@
     requested = 0;
     start.classList.add('replay');
     start.setAttribute('aria-label','重新播放《凌工路二号》');
-    film.controls = false;
+    closeSettings();
+    bar.hidden = true;
+    releaseFrame();
     start.hidden = false;
     history.replaceState(null,'',location.pathname);
   });
+  lower.onclick = () => { changeQuality('720'); play(requested); focusFilm(); };
   el('retry').onclick = () => { film.load(); play(requested); focusFilm(); };
   start.onclick = () => {
     if (film.ended) allowFollowing();
@@ -488,25 +660,21 @@
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
       else if (film.webkitDisplayingFullscreen) film.webkitExitFullscreen();
-      else if (film.requestFullscreen && document.fullscreenEnabled !== false) await film.requestFullscreen();
+      else if (screen.requestFullscreen && document.fullscreenEnabled !== false) await screen.requestFullscreen();
       else if (film.webkitEnterFullscreen) film.webkitEnterFullscreen();
     } catch {
       // The host may block fullscreen. Keep inline playback uninterrupted.
     }
   }
   document.addEventListener('keydown', e => {
-    if (e.key === 'Tab') {
-      nativeControls = true;
-      return;
-    }
     if (e.defaultPrevented || e.isComposing || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
     const key = e.code === 'Space' ? ' ' : e.key;
     const arrow = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(key);
     if (!arrow && key !== ' ' && key !== 'Enter') return;
     const inNavigation = arrow && navigation.contains(e.target);
-    if (!inNavigation && e.target !== document.body && (e.target !== film || nativeControls)) return;
+    if (!inNavigation && e.target !== document.body && e.target !== film) return;
     if (!error.hidden || (!start.hidden && arrow && !inNavigation)) return;
-    // Capture handled shortcuts before the native video controls act on them.
+    reveal();
     e.preventDefault();
     e.stopPropagation();
     if (e.repeat && (key === ' ' || key === 'Enter')) return;
@@ -515,8 +683,7 @@
     } else if (!start.hidden && !arrow) {
       start.click();
     } else if (key === ' ') {
-      if (film.paused) play(position());
-      else film.pause();
+      togglePlay();
     } else if (key === 'ArrowLeft' || key === 'ArrowRight') {
       const end = Number.isFinite(film.duration) ? film.duration : 131.6;
       const next = (start.hidden ? position() : requested) + (key === 'ArrowLeft' ? -5 : 5);

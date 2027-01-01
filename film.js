@@ -13,25 +13,6 @@
   const nameAt = n => entries[n].querySelector('span').textContent;
   const list = el('chapters');
   const navigation = list.closest('aside');
-  const menu = el('more');
-  const nav = menu.closest('nav');
-  const closeMenu = () => menu.setAttribute('aria-expanded', 'false');
-  menu.addEventListener('click', () => {
-    menu.setAttribute('aria-expanded', String(menu.getAttribute('aria-expanded') !== 'true'));
-  });
-  document.addEventListener('pointerdown', event => {
-    if (!nav.contains(event.target)) closeMenu();
-  });
-  document.addEventListener('focusin', event => {
-    if (!nav.contains(event.target)) closeMenu();
-  });
-  el('actions').addEventListener('click', closeMenu);
-  nav.addEventListener('keydown', event => {
-    if (event.key === 'Escape') {
-      closeMenu();
-      menu.focus({preventScroll:true});
-    }
-  });
 
   // Some in-app browsers report the maximum screen height for 100vh.
   const viewport = window.visualViewport;

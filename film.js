@@ -130,7 +130,7 @@
   let initiated = false;
   let requested = 0;
   function update(force = false) {
-    const t = position();
+    let t = initiated ? film.currentTime : requested;
     let index = 0;
     while (index + 1 < times.length && t + .001 >= times[index + 1]) index++;
     if (index !== selected || force) {
@@ -251,263 +251,10 @@
   start.addEventListener('focus', primeVideo);
   start.addEventListener('pointerdown', primeVideo);
 
-  // A single video element keeps the audio, volume and keyboard focus intact.
-  const screen = el('screen');
-  const bar = el('transport');
-  const settings = el('settings');
-  const options = el('options');
-  const timeline = el('timeline');
-  const volume = el('volume');
-  const sources = {720:film.getAttribute('src'), 1080:film.dataset.hdSrc};
-  let quality = '720';
-  let pendingTime = null;
-  let hold = null;
-  let idleTimer = 0;
-
-  function position() {
-    return pendingTime ?? (initiated ? film.currentTime : requested);
-  }
-  function seek(t) {
-    pendingTime = film.readyState ? null : t;
-    film.currentTime = t;
-    renderTime();
-  }
-  film.addEventListener('loadedmetadata', () => {
-    if (pendingTime !== null) {
-      const t = pendingTime;
-      if (Math.abs(film.currentTime - t) > .01) film.currentTime = t;
-      if (!film.paused || !film.seeking) pendingTime = null;
-    }
-    renderTime();
-  });
-  film.addEventListener('seeked', () => {
-    // Some mobile engines report the first paused seek complete at time zero.
-    // Verify it once before releasing the old frame. A user seek always wins.
-    if (pendingTime === null || !film.readyState || film.seeking) return;
-    const t = pendingTime;
-    pendingTime = null;
-    if (film.paused && Math.abs(film.currentTime - t) > .1) film.currentTime = t;
-  });
-  function releaseFrame() {
-    if (hold) hold.remove();
-    hold = null;
-    screen.classList.remove('buffering');
-  }
-  function changeQuality(next) {
-    if (next === quality) return;
-    const at = position();
-    const playing = !film.paused && !film.ended;
-    const rate = film.playbackRate;
-    // Keep the last good frame visible during a network seek, without prefetching HD.
-    if (!hold && film.readyState >= 2 && film.videoWidth && !film.seeking && !film.error) {
-      const still = document.createElement('canvas');
-      still.className = 'hold-frame';
-      still.setAttribute('aria-hidden','true');
-      still.width = film.videoWidth;
-      still.height = film.videoHeight;
-      try {
-        still.getContext('2d').drawImage(film,0,0);
-        film.after(still);
-        hold = still;
-      } catch { /* A protected video surface may not support snapshots. */ }
-    }
-    quality = next;
-    el('quality-value').textContent = next + 'p';
-    for (const button of el('quality').querySelectorAll('[data-quality]')) {
-      button.setAttribute('aria-pressed', String(button.dataset.quality === next));
-    }
-    requested = at;
-    error.hidden = true;
-    pendingTime = at;
-    film.preload = 'auto';
-    film.src = sources[next];
-    film.load();
-    film.playbackRate = rate;
-    screen.classList.add('buffering');
-    // A paused WebKit player can discard seeks issued before loadedmetadata.
-    if (playing) play(at);
-    else { bar.hidden = false; renderTime(); }
-  }
-  for (const event of ['loadeddata','seeked','canplay','playing']) {
-    film.addEventListener(event, () => {
-      if (!film.seeking && film.readyState >= 2 && pendingTime === null) releaseFrame();
-    });
-  }
-  film.addEventListener('waiting', () => {
-    if (!film.paused && !film.error) screen.classList.add('buffering');
-  });
-
-  function label(button, text) {
-    button.setAttribute('aria-label',text);
-    button.title = text;
-  }
-  function formatTime(t) {
-    return Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2,'0');
-  }
-  function renderTime() {
-    const t = position();
-    const duration = Number.isFinite(film.duration) ? film.duration : 131.64;
-    const clock = formatTime(t) + ' / ' + formatTime(duration);
-    if (el('clock').textContent !== clock) {
-      el('clock').textContent = clock;
-      timeline.setAttribute('aria-valuetext',clock);
-    }
-    timeline.max = duration;
-    timeline.value = t;
-    let loaded = t;
-    for (let i = 0; i < film.buffered.length; i++) {
-      if (film.buffered.start(i) <= t && film.buffered.end(i) > t) loaded = film.buffered.end(i);
-    }
-    timeline.style.setProperty('--fill', t / duration * 100 + '%');
-    timeline.style.setProperty('--loaded', loaded / duration * 100 + '%');
-  }
-  timeline.addEventListener('input', () => { seek(timeline.valueAsNumber); update(); });
-  for (const name of ['timeupdate','progress','seeked','emptied']) film.addEventListener(name,renderTime);
-  function renderVolume() {
-    const silent = film.muted || !film.volume;
-    el('mute').classList.toggle('silent', silent);
-    label(el('mute'),silent ? '取消静音' : '静音');
-    volume.value = silent ? 0 : Math.round(film.volume * 100);
-    volume.style.setProperty('--fill', volume.value + '%');
-  }
-  el('mute').onclick = () => {
-    if (!film.volume) { film.volume = .5; film.muted = false; }
-    else film.muted = !film.muted;
-  };
-  volume.oninput = () => {
-    film.volume = volume.valueAsNumber / 100;
-    film.muted = false;
-  };
-  film.addEventListener('volumechange',renderVolume);
-  renderVolume();
-
-  function reveal() {
-    clearTimeout(idleTimer);
-    screen.classList.remove('idle');
-    if (film.paused || !settings.hidden || bar.hidden) return;
-    idleTimer = setTimeout(() => {
-      if (!film.paused && settings.hidden && !bar.querySelector(':focus-visible,:active')) {
-        screen.classList.add('idle');
-      }
-    }, 2600);
-  }
-  function renderState() {
-    el('toggle').classList.toggle('running', !film.paused);
-    label(el('toggle'), film.paused ? '播放' : '暂停');
-    if (film.paused && !hold) screen.classList.remove('buffering');
-    reveal();
-  }
-  for (const event of ['play','playing','pause']) film.addEventListener(event,renderState);
-  screen.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') reveal(); });
-  bar.addEventListener('focusin',reveal);
-  bar.addEventListener('focusout',reveal);
-  bar.addEventListener('pointerup',reveal);
-  function togglePlay() {
-    if (film.paused) play(position());
-    else film.pause();
-  }
-  el('toggle').onclick = togglePlay;
-  let touch = false;
-  film.addEventListener('pointerdown', e => { touch = e.pointerType === 'touch'; });
-  film.addEventListener('click', () => {
-    if (!settings.hidden) return closeSettings();
-    if (touch && !film.paused) {
-      if (screen.classList.contains('idle')) reveal();
-      else screen.classList.add('idle');
-    } else togglePlay();
-  });
-  film.addEventListener('dblclick', () => { if (!touch) toggleFullscreen(); });
-  el('fullscreen').onclick = toggleFullscreen;
-  function renderFullscreen() {
-    const full = !!(document.fullscreenElement || film.webkitDisplayingFullscreen);
-    el('fullscreen').classList.toggle('expanded',full);
-    label(el('fullscreen'),full ? '退出全屏' : '全屏');
-    reveal();
-  }
-  document.addEventListener('fullscreenchange',renderFullscreen);
-  film.addEventListener('webkitendfullscreen',renderFullscreen);
-  renderFullscreen();
-  // Pointer activation should leave Space and arrow keys with the movie.
-  for (const button of bar.querySelectorAll('.control-line button:not(#options)')) {
-    button.addEventListener('click', e => { if (e.detail) focusFilm(); });
-  }
-  for (const input of [timeline,volume]) input.addEventListener('pointerup',focusFilm);
-
-  function openPanel(id, focus) {
-    for (const panel of settings.children) panel.hidden = panel.id !== id;
-    settings.hidden = false;
-    options.setAttribute('aria-expanded','true');
-    settings.scrollTop = 0;
-    if (focus) {
-      const panel = el(id);
-      (panel.querySelector('[aria-pressed=true]') || panel.querySelector('button')).focus();
-    }
-    reveal();
-  }
-  function closeSettings() {
-    settings.hidden = true;
-    options.setAttribute('aria-expanded','false');
-    reveal();
-  }
-  options.onclick = e => {
-    if (settings.hidden) openPanel('preferences',!e.detail);
-    else closeSettings();
-  };
-  document.addEventListener('pointerdown', e => {
-    if (!settings.hidden && !settings.contains(e.target) && !options.contains(e.target) && e.target !== film) closeSettings();
-  });
-  document.addEventListener('focusin', e => {
-    if (!settings.hidden && !bar.contains(e.target) && e.target !== film) closeSettings();
-  });
-  document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && !settings.hidden) {
-      e.preventDefault();
-      closeSettings();
-      options.focus({preventScroll:true});
-    }
-  });
-  for (const rate of [.25,.5,.75,1,1.25,1.5,1.75,2]) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.dataset.rate = rate;
-    button.textContent = rate === 1 ? '正常' : rate + '×';
-    el('speed').append(button);
-  }
-  function renderRate() {
-    const rate = film.playbackRate;
-    el('speed-value').textContent = rate === 1 ? '正常' : rate + '×';
-    for (const button of el('speed').querySelectorAll('[data-rate]')) {
-      button.setAttribute('aria-pressed',String(Number(button.dataset.rate) === rate));
-    }
-  }
-  film.addEventListener('ratechange',renderRate);
-  renderRate();
-  el('pip').hidden = !(document.pictureInPictureEnabled && film.requestPictureInPicture);
-  film.addEventListener('enterpictureinpicture', () => { el('pip').firstChild.nodeValue = '退出画中画'; });
-  film.addEventListener('leavepictureinpicture', () => { el('pip').firstChild.nodeValue = '画中画'; });
-  settings.addEventListener('click', e => {
-    const item = e.target.closest('button,a');
-    if (!item) return;
-    if (item.dataset.panel) return openPanel(item.dataset.panel,!e.detail);
-    if (item.classList.contains('back')) return openPanel('preferences',!e.detail);
-    closeSettings();
-    if (item.dataset.quality) changeQuality(item.dataset.quality);
-    if (item.dataset.rate) film.playbackRate = Number(item.dataset.rate);
-    if (item.id === 'pip') {
-      const change = document.pictureInPictureElement ? document.exitPictureInPicture() : film.requestPictureInPicture();
-      change.catch(() => {});
-    }
-    focusFilm();
-  });
-
   function failed() {
-    requested = position();
-    releaseFrame();
-    closeSettings();
-    bar.hidden = true;
     start.hidden = true;
-    el('lower').hidden = quality === '720';
     error.hidden = false;
+    film.controls = false;
   }
   function play(t) {
     requested = Math.max(0, Math.min(131.6,t));
@@ -515,24 +262,26 @@
     start.classList.remove('replay');
     start.setAttribute('aria-label','播放《凌工路二号》');
     start.hidden = true;
-    bar.hidden = false;
-    closeSettings();
+    film.controls = true;
     initiated = true;
-    if (Math.abs(position() - requested) > .01 || film.ended || !film.readyState) seek(requested);
+    if (Math.abs(film.currentTime - requested) > .01 || film.ended) film.currentTime = requested;
     const promise = film.play();
     if (promise) promise.catch(reason => {
       if (reason.name === 'AbortError') return;
       if (reason.name === 'NotAllowedError') {
         start.hidden = false;
-        bar.hidden = true;
-        releaseFrame();
+        film.controls = false;
         initiated = false;
         update(true);
       } else failed();
     });
     update(true);
   }
+  // Selecting a stop hands the keyboard back to the movie. Tabbing into
+  // the browser's media controls must still allow native button activation.
+  let nativeControls = false;
   function focusFilm() {
+    nativeControls = false;
     film.focus({preventScroll:true});
   }
   function go(t) {
@@ -573,13 +322,10 @@
     requested = 0;
     start.classList.add('replay');
     start.setAttribute('aria-label','重新播放《凌工路二号》');
-    closeSettings();
-    bar.hidden = true;
-    releaseFrame();
+    film.controls = false;
     start.hidden = false;
     history.replaceState(null,'',location.pathname);
   });
-  el('lower').onclick = () => { changeQuality('720'); play(requested); focusFilm(); };
   el('retry').onclick = () => { film.load(); play(requested); focusFilm(); };
   start.onclick = () => {
     if (film.ended) allowFollowing();
@@ -590,21 +336,25 @@
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
       else if (film.webkitDisplayingFullscreen) film.webkitExitFullscreen();
-      else if (screen.requestFullscreen && document.fullscreenEnabled !== false) await screen.requestFullscreen();
+      else if (film.requestFullscreen && document.fullscreenEnabled !== false) await film.requestFullscreen();
       else if (film.webkitEnterFullscreen) film.webkitEnterFullscreen();
     } catch {
       // The host may block fullscreen. Keep inline playback uninterrupted.
     }
   }
   document.addEventListener('keydown', e => {
+    if (e.key === 'Tab') {
+      nativeControls = true;
+      return;
+    }
     if (e.defaultPrevented || e.isComposing || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
     const key = e.code === 'Space' ? ' ' : e.key;
     const arrow = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(key);
     if (!arrow && key !== ' ' && key !== 'Enter') return;
     const inNavigation = arrow && navigation.contains(e.target);
-    if (!inNavigation && e.target !== document.body && e.target !== film) return;
+    if (!inNavigation && e.target !== document.body && (e.target !== film || nativeControls)) return;
     if (!error.hidden || (!start.hidden && arrow && !inNavigation)) return;
-    reveal();
+    // Capture handled shortcuts before the native video controls act on them.
     e.preventDefault();
     e.stopPropagation();
     if (e.repeat && (key === ' ' || key === 'Enter')) return;
@@ -613,13 +363,14 @@
     } else if (!start.hidden && !arrow) {
       start.click();
     } else if (key === ' ') {
-      togglePlay();
+      if (film.paused) play(film.currentTime);
+      else film.pause();
     } else if (key === 'ArrowLeft' || key === 'ArrowRight') {
       const end = Number.isFinite(film.duration) ? film.duration : 131.6;
-      const next = (start.hidden ? position() : requested) + (key === 'ArrowLeft' ? -5 : 5);
+      const next = (start.hidden ? film.currentTime : requested) + (key === 'ArrowLeft' ? -5 : 5);
       const target = Math.max(0, Math.min(end, next));
       if (!start.hidden) requested = target;
-      seek(target);
+      film.currentTime = target;
       update();
     } else {
       const percent = Math.round(film.volume * 100) + (key === 'ArrowUp' ? 5 : -5);

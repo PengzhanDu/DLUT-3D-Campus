@@ -68,13 +68,13 @@ nav { gap: 12px; white-space: nowrap; flex: none; }
 nav a { font-size: 14px; font-weight: 500; gap: 4px; }
 nav a svg { height: 15px; width: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .github { color: #424245; min-height: 40px; margin-right: 16px; }
-.download, .blender { min-height: 36px; padding: 0 18px; border-radius: 22px; }
-.download { background: #0071e3; color: #fff; }
-.blender { background: #f1f2f4; color: var(--text); }
+.download, .blender {
+  min-height: 36px; padding: 0 18px; border-radius: 22px;
+  background: #0071e3; color: #fff;
+}
 @media (hover:hover) {
   .github:hover { color: var(--blue); }
-  .download:hover { background: #0077ed; }
-  .blender:hover { background: #e5e7ea; }
+  .download:hover, .blender:hover { background: #0077ed; }
 }
 
 main { display:grid; grid-template-columns:minmax(0,1fr) var(--rail); gap:var(--gutter); min-height:0; }
@@ -287,47 +287,34 @@ li a:active { opacity:.55; }
   #chapters { padding-bottom:8px; }
 }
 
-/* Both phone links stay visible, with a full-height tap target around the pill. */
+/* Leave room for both phone links and keep their full-height tap targets. */
 @media (max-width:720px), (max-width:1024px) and (pointer:coarse), (max-width:1000px) and (max-height:470px) {
   header { gap:clamp(9px,3.1vw,23px); }
-  .brand { gap:clamp(5px,1.6vw,12px); }
-  .brand > span { height:clamp(14px,4.2vw,23px); }
+  .brand .motto, .brand > span { display:none; }
   .school { width:clamp(85px,24.8vw,132px); }
-  .motto { width:clamp(114px,34vw,195px); }
   nav { gap:clamp(7px,2.85vw,18px); }
   nav a { min-width:44px; min-height:44px; justify-content:center; gap:1px; }
   .blender { display:none; }
-  .github, .github:hover {
-    position:relative; isolation:isolate; color:white; min-height:44px;
-    padding-inline:clamp(9px,2.65vw,14px); margin:0;
-    font:600 clamp(12.5px,3.5vw,14px)/1 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+  .github, .github:hover, .download, .download:hover {
+    min-height:44px; padding:0; margin:0; background:transparent; color:var(--blue);
   }
-  .github::before {
-    content:""; position:absolute; inset:7px 0; z-index:-1;
-    background:#1d1d1f; border-radius:20px;
+  .github {
+    gap:2px;
+    font:500 clamp(12.5px,3.5vw,14px)/1.45 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
   }
-  .github svg { width:13px; height:13px; stroke-width:2; }
-  .download, .download:hover {
-    min-height:44px; padding:0; background:none; color:var(--blue);
-    font-size:clamp(12px,3.32vw,14px);
-  }
+  .github svg { display:block; flex:none; width:1.12em; height:1.12em; stroke-width:1.8; }
+  .download { font-size:clamp(12px,3.32vw,14px); }
   nav a:active { opacity:.7; }
 }
 @media (max-width:720px) and (max-aspect-ratio:13/11) {
   header { padding-inline:clamp(8px,2.65vw,18px); }
 }
-@media (max-width:410px) {
-  .github svg { display:none; }
-}
 @media (max-width:355px) {
   header { gap:7px; padding-inline:8px; }
-  .brand { gap:4px; }
   nav { gap:8px; }
-  .github, .github:hover { padding-inline:8px; }
 }
 @media (max-height:470px) and (orientation:landscape) {
   .school { width:123px; }
-  .motto { width:182px; }
 }
 @media (max-width:600px) and (min-aspect-ratio:13/11) {
   :root { --rail:182px; --gutter:12px; --outside:10px; --row:36px; }

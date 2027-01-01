@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b1119">
+  <title>凌工路二号 · 大连理工大学凌水校区</title>
+  <meta name="description" content="从凌水湖到主楼广场，跟随钢琴校歌，用一条 7.15 公里的三维航线飞越大连理工大学。">
+  <meta property="og:title" content="凌工路二号 · 大连理工大学凌水校区">
+  <meta property="og:description" content="钢琴校歌伴奏，三维航拍一镜到底。">
+  <meta property="og:image" content="https://pengzhandu.github.io/DLUT-3D-Campus/linggong-road.png">
+  <meta property="og:image:width" content="1920">
+  <meta property="og:image:height" content="1080">
+  <meta property="og:url" content="https://pengzhandu.github.io/DLUT-3D-Campus/">
+  <link rel="icon" type="image/svg+xml" href="bridge.svg">
+  <link rel="preload" as="image" href="linggong-road.png" fetchpriority="high">
+  <link rel="stylesheet" href="film.css">
+  <script src="route.js" defer></script>
+  <script src="film.js" defer></script>
+</head>
+<body>
+<div class="theater">
+  <header>
+    <div class="brand">
+      <img src="bridge.svg" width="48" height="40" alt="">
+      <h1>凌工路二号</h1>
+      <span class="campus">大连理工大学 · 凌水校区</span>
+    </div>
+    <nav aria-label="项目链接">
+      <a href="https://github.com/PengzhanDu/DLUT-3D-Campus" class="github" target="_blank" rel="noopener">GitHub <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 15 15 5M5 5h10v10"/></svg></a>
+      <a class="download" href="https://github.com/PengzhanDu/DLUT-3D-Campus/releases/download/v2.0.0/Linggong-Road-No2.mp4"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>下载原片</a>
+    </nav>
+  </header>
+  <main>
+    <section id="screen" aria-label="凌工路二号，高清影片">
+      <video id="film" width="1920" height="1080" poster="linggong-road.png" controls playsinline preload="none" aria-label="凌工路二号 · 一镜到底校园航拍" src="凌工路二号.mp4">
+        请使用支持 H.264 的浏览器，或<a href="https://github.com/PengzhanDu/DLUT-3D-Campus/releases/download/v2.0.0/Linggong-Road-No2.mp4">下载原片</a>。
+      </video>
+      <button class="start" type="button" aria-label="播放《凌工路二号》" hidden>
+        <span class="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.8q0-1.2 1.2-.55l12 7q1.1.7 0 1.5l-12 7Q7 20.4 7 19.2Z"/></svg></span>
+        <span class="begin">播放影片</span>
+      </button>
+      <div class="problem" hidden role="alert">影片加载失败。<button id="retry" type="button">重新播放</button> 或 <a href="https://github.com/PengzhanDu/DLUT-3D-Campus/releases/download/v2.0.0/Linggong-Road-No2.mp4">下载原片</a></div>
+    </section>
+    <aside aria-label="浏览影片">
+      <div class="switch" role="tablist" aria-label="选择导航方式">
+        <button id="chapters-tab" type="button" role="tab" aria-selected="true" aria-controls="chapters">沿途地点</button>
+        <button id="map-tab" type="button" role="tab" aria-selected="false" aria-controls="map" tabindex="-1">航线图</button>
+      </div>
+      <div class="contents">
+        <section id="chapters" role="tabpanel" aria-labelledby="chapters-tab">
+          <ol>
+            <li><a href="#t=0" data-at="0" aria-current="true"><span>凌水湖与彩虹桥</span><time>00:00</time></a></li>
+            <li><a href="#t=14.6" data-at="14.6"><span>令希图书馆</span><time>00:14</time></a></li>
+            <li><a href="#t=22.5" data-at="22.5"><span>知顺楼环庭</span><time>00:22</time></a></li>
+            <li><a href="#t=45.3" data-at="45.3"><span>未来学习中心</span><time>00:45</time></a></li>
+            <li><a href="#t=68.6" data-at="68.6"><span>海山楼架空层</span><time>01:08</time></a></li>
+            <li><a href="#t=78.8" data-at="78.8"><span>学生文化中心</span><time>01:18</time></a></li>
+            <li><a href="#t=94.6" data-at="94.6"><span>刘长春体育馆</span><time>01:34</time></a></li>
+            <li><a href="#t=101.2" data-at="101.2"><span>南门校名石</span><time>01:41</time></a></li>
+            <li><a href="#t=109.6" data-at="109.6"><span>伯川图书馆</span><time>01:49</time></a></li>
+            <li><a href="#t=117.7" data-at="117.7"><span>主楼广场</span><time>01:57</time></a></li>
+          </ol>
+        </section>
+        <section id="map" role="tabpanel" aria-labelledby="map-tab" hidden>
+          <svg viewBox="-1110 -1060 1810 2420" class="plan" role="img" aria-label="模型中的摄影机位置随影片移动，上方为北。">
+            <image href="campus.svg" x="-1110" y="-1060" width="1810" height="2420"/>
+            <path id="line-shadow" stroke="#09131f" stroke-opacity=".8" stroke-width="34" fill="none"/>
+            <path id="line" stroke="#b1d1e0" stroke-width="14" stroke-linejoin="round" fill="none"/>
+            <path id="flown" stroke="#ff815c" stroke-linecap="round" stroke-linejoin="round" stroke-width="19" fill="none"/>
+            <g id="stops" fill="#d6e7f1" stroke="#101c27" stroke-width="10"></g>
+            <g id="pin"><circle r="75" fill="#ff815c" opacity=".25"/><circle r="39" stroke="white" stroke-width="13" fill="#f86a43"/></g>
+          </svg>
+          <div class="north" aria-hidden="true">N<svg viewBox="0 0 12 16"><path d="M6 1 11 15 6 12 1 15Z"/></svg></div>
+          <div class="place"><strong id="here">凌水湖与彩虹桥</strong><span id="position">0.00 / 7.15 km</span></div>
+          <button class="jump" type="button" aria-label="切换到沿途地点选择时间">选择地点 →</button>
+        </section>
+      </div>
+    </aside>
+  </main>
+  <footer>
+    <div class="about"><span>一镜到底</span><span>02:11.64</span><span>1080p · 30 fps</span></div>
+    <div class="track"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 14V5l10-2v10M7 8l10-2"/><ellipse cx="4.7" cy="14.6" rx="2.35" ry="1.85"/><ellipse cx="14.7" cy="13" rx="2.35" ry="1.85"/></svg>大连理工大学校歌 · 钢琴版</div>
+    <a href="https://github.com/PengzhanDu/DLUT-3D-Campus/blob/main/docs/沿途画面.md" target="_blank" rel="noopener">查看原帧 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 15 15 5M5 5h10v10"/></svg></a>
+  </footer>
+</div>
+</body>
+</html>

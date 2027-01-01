@@ -122,6 +122,46 @@ main { display:grid; grid-template-columns:minmax(0,1fr) var(--rail); gap:var(--
 .problem p { width:100%; margin:0; text-align:center; }
 .problem a, .problem button { color:#8fccff; }
 
+/* A contextual action above the native transport, with no layout shift. */
+#quality-tip {
+  position:absolute;
+  inset:auto auto 80px clamp(12px,1.5vw,24px);
+  z-index:1;
+  display:flex;
+  align-items:center;
+  margin:0;
+  border:1px solid #ffffff26;
+  padding:0 2px 0 14px;
+  border-radius:14px;
+  background:rgba(25,25,27,.88);
+  color:#fff;
+  box-shadow:0 2px 12px #0002;
+  -webkit-backdrop-filter:blur(16px);
+  backdrop-filter:blur(16px);
+  font:500 14px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  white-space:nowrap;
+}
+#quality-tip[popover] { position:fixed; bottom:calc(88px + var(--bottom)); left:max(20px,var(--left)); }
+#quality-tip[popover]:not(:popover-open) { display:none; }
+#quality-reason:not(:empty) { margin-right:12px; }
+#quality-tip button { min-height:42px; touch-action:manipulation; }
+#quality-tip button:focus-visible { outline-offset:-3px; border-radius:10px; }
+#change-stream { font-weight:600; }
+#quality-reason:not(:empty) + #change-stream { color:#86caff; }
+#dismiss-tip { display:grid; place-items:center; width:38px; color:#fffc; }
+#dismiss-tip svg { width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; }
+@media (hover:hover) {
+  #change-stream:hover { text-decoration:underline; text-underline-offset:3px; }
+  #dismiss-tip:hover { color:#fff; }
+}
+@media (max-width:720px), (max-height:470px) {
+  #quality-tip { left:10px; bottom:70px; font-size:13px; padding-left:11px; border-radius:12px; }
+  #quality-tip button { min-height:38px; }
+  #dismiss-tip { width:34px; }
+  #quality-reason:not(:empty) { margin-right:8px; }
+  .problem { gap:10px; font-size:14px; }
+}
+
 aside { display:grid; grid-template-rows:auto minmax(0,1fr); gap:clamp(8px,1vw,18px); min-height:0; min-width:0; }
 .switch {
   display:grid;

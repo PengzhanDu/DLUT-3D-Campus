@@ -107,7 +107,7 @@ main { display:grid; grid-template-columns:minmax(0,1fr) var(--rail); gap:var(--
   background:#000;
 }
 #film { display:block; position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
-/* The page owns the playback menu so resolution and speed stay together. */
+/* Keep the web controls above the inline video, including in fullscreen. */
 #screen { container-type:size; touch-action:manipulation; }
 #screen:fullscreen { width:100%; height:100%; border-radius:0; }
 #film:focus-visible { outline:2px solid #fff; outline-offset:-3px; }
@@ -115,6 +115,8 @@ main { display:grid; grid-template-columns:minmax(0,1fr) var(--rail); gap:var(--
 #transport {
   --pad:clamp(12px,1.6vw,26px);
   --key:44px;
+  --quality-width:64px;
+  z-index:1;
   position:absolute;
   inset:0;
   color:white;
@@ -153,6 +155,7 @@ main { display:grid; grid-template-columns:minmax(0,1fr) var(--rail); gap:var(--
 #transport svg { width:21px; height:21px; fill:currentColor; flex:none; }
 #transport :focus-visible { outline:2px solid white; outline-offset:-2px; }
 #clock {
+  min-width:0; overflow:hidden;
   margin-right:auto;
   padding:0 6px;
   font-size:14px;
@@ -301,6 +304,7 @@ main { display:grid; grid-template-columns:minmax(0,1fr) var(--rail); gap:var(--
 
 /* A temporary buffering action, separate from the permanent settings menu. */
 #quality-tip {
+  z-index:2;
   position:absolute;
   left:clamp(12px,1.5vw,24px);
   bottom:calc(86px + var(--bottom));
@@ -543,6 +547,61 @@ li a:active { opacity:.55; }
     line-height:1.2;
   }
 }
+/* Keep the live resolution in the same row on touch and pointer devices. */
+#quality-button {
+  width:var(--quality-width);
+  border-radius:12px;
+  font:600 14px/1 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+  font-variant-numeric:tabular-nums;
+  text-shadow:0 1px 4px #0006;
+  touch-action:manipulation;
+}
+#quality-button[aria-expanded=true] { background:#ffffff26; }
+#settings[data-view="quality"] {
+  --lift:calc(var(--key) + 34px + max(6px,var(--pad) - 10px));
+  width:128px;
+  right:calc(var(--pad) - 11px + 2 * var(--key) + var(--quality-width) / 2 - 64px);
+  bottom:var(--lift);
+  max-height:calc(100% - var(--lift) - 4px);
+}
+#quality button { min-height:44px; font-weight:500; touch-action:manipulation; }
+#quality [aria-pressed=true] { font-weight:650; }
+@media (max-width:465px) {
+  #transport { --quality-width:58px; }
+  #clock { font-size:13px; padding:0 1px; }
+}
+@media (max-width:350px) {
+  #transport { --key:40px; --quality-width:54px; }
+  #quality-button { font-size:13px; }
+}
+@container (max-width: 350px) {
+  #transport { --key:40px; --quality-width:54px; }
+  #quality-button { font-size:13px; }
+}
+@container (max-width: 305px) {
+  #transport { --key:36px; }
+  #clock .duration { display:none; }
+}
+@container (max-height: 201px) {
+  #settings[data-view="quality"] button { min-height:40px; }
+}
+@container (max-height: 175px) {
+  #settings[data-view="quality"] {
+    bottom:50%; right:50%; transform:translate(50%,50%);
+    max-height:calc(100% - 8px);
+  }
+}
+
+/* If element fullscreen is unavailable, expand the whole player in the page.
+   A video-only system player would leave the resolution and speed menus behind. */
+body.page-full #screen {
+  position:fixed; inset:0; z-index:10;
+  width:100%; height:var(--page-height); border-radius:0;
+}
+body.page-full header, body.page-full aside { visibility:hidden; }
+body.page-full #transport { --pad:max(16px,var(--left),var(--right)); }
+body.page-full .control-bar { padding-bottom:max(6px,var(--bottom)); }
+body.page-full #settings[data-view="quality"] { --lift:calc(var(--key) + 34px + max(6px,var(--bottom))); }
 @media (prefers-reduced-motion:reduce) { * { transition:none!important; } }
   </style>
 </head>
@@ -564,7 +623,7 @@ li a:active { opacity:.55; }
 
     <main>
       <section id="screen" aria-label="影片">
-        <video id="film" tabindex="0" width="1920" height="1080" poster="linggong-road.webp" controls playsinline webkit-playsinline x5-playsinline preload="none" aria-label="凌工路二号 · 大连理工大学三维航拍" aria-describedby="shortcuts" aria-keyshortcuts="Space Enter ArrowLeft ArrowRight ArrowUp ArrowDown" src="凌工路二号.mp4" data-sd-src="linggong-road-720p.mp4">
+        <video id="film" tabindex="0" width="1920" height="1080" poster="linggong-road.webp" controls playsinline webkit-playsinline x5-playsinline x5-video-player-type="h5-page" preload="none" aria-label="凌工路二号 · 大连理工大学三维航拍" aria-describedby="shortcuts" aria-keyshortcuts="Space Enter ArrowLeft ArrowRight ArrowUp ArrowDown" src="凌工路二号.mp4" data-sd-src="linggong-road-720p.mp4">
           <a href="https://github.com/PengzhanDu/DLUT-3D-Campus/releases/download/v2.0.0/Linggong-Road-No2.mp4">下载《凌工路二号》</a>
         </video>
         <span class="sr-only" id="shortcuts">空格暂停或继续，左右方向键后退或前进五秒，上下方向键调节音量，回车切换全屏。</span>
@@ -580,7 +639,7 @@ li a:active { opacity:.55; }
               <button type="button" id="toggle" aria-label="播放">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path class="icon-play" d="M6 4.7Q6 3 7.6 4L20 11.2Q21.3 12 20 12.8L7.6 20Q6 21 6 19.3Z"/><path class="icon-pause" d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg>
               </button>
-              <span id="clock">0:00 / 2:11</span>
+              <span id="clock"><span id="elapsed">0:00</span><span class="duration" id="duration"> / 2:11</span></span>
               <div class="sound">
                 <button type="button" id="mute" aria-label="静音">
                   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -593,6 +652,9 @@ li a:active { opacity:.55; }
                 </button>
                 <input id="volume" type="range" min="0" max="100" value="100" aria-label="音量">
               </div>
+              <button type="button" id="quality-button" title="清晰度" aria-label="清晰度，当前 1080p" aria-expanded="false" aria-controls="settings">
+                <span id="quality-value">1080p</span>
+              </button>
               <button type="button" id="fullscreen" aria-label="全屏">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <g fill="none" stroke="currentColor" stroke-width="2.2">
@@ -601,7 +663,7 @@ li a:active { opacity:.55; }
                   </g>
                 </svg>
               </button>
-              <button type="button" id="options" aria-label="播放设置，清晰度和播放速度" title="清晰度和播放速度" aria-controls="settings" aria-expanded="false">
+              <button type="button" id="options" aria-label="更多播放设置" title="更多播放设置" aria-controls="settings" aria-expanded="false">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
               </button>
             </div>
@@ -609,13 +671,11 @@ li a:active { opacity:.55; }
           </div>
           <div id="settings" role="group" aria-label="播放设置" hidden>
             <div id="preferences">
-              <button type="button" data-panel="quality"><span>清晰度</span><span id="quality-value">1080p</span></button>
               <button type="button" data-panel="speed"><span>播放速度</span><span id="speed-value">正常</span></button>
               <button type="button" id="pip" hidden>画中画<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="11" y="11" width="8" height="6" rx="1"/></svg></button>
               <a class="save-film" href="https://github.com/PengzhanDu/DLUT-3D-Campus/releases/download/v2.0.0/Linggong-Road-No2.mp4">下载原片<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" stroke="currentColor" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg></a>
             </div>
-            <div id="quality" hidden>
-              <button type="button" class="back">清晰度</button>
+            <div id="quality" role="group" aria-label="选择清晰度" hidden>
               <button type="button" data-quality="1080" aria-pressed="true">1080p</button>
               <button type="button" data-quality="720" aria-pressed="false">720p</button>
             </div>
@@ -948,6 +1008,7 @@ li a:active { opacity:.55; }
   const bar = el('transport');
   const settings = el('settings');
   const options = el('options');
+  const qualityButton = el('quality-button');
   const timeline = el('timeline');
   const volume = el('volume');
   const sources = {1080:film.getAttribute('src'), 720:film.dataset.sdSrc};
@@ -1069,6 +1130,7 @@ li a:active { opacity:.55; }
     }
     quality = next;
     el('quality-value').textContent = next + 'p';
+    qualityButton.setAttribute('aria-label', '清晰度，当前 ' + next + 'p');
     for (const button of el('quality').querySelectorAll('[data-quality]')) {
       button.setAttribute('aria-pressed', String(button.dataset.quality === next));
     }
@@ -1105,7 +1167,8 @@ li a:active { opacity:.55; }
     const duration = Number.isFinite(film.duration) ? film.duration : 131.64;
     const clock = formatTime(t) + ' / ' + formatTime(duration);
     if (el('clock').textContent !== clock) {
-      el('clock').textContent = clock;
+      el('elapsed').textContent = formatTime(t);
+      el('duration').textContent = ' / ' + formatTime(duration);
       timeline.setAttribute('aria-valuetext',clock);
     }
     timeline.max = duration;
@@ -1175,7 +1238,7 @@ li a:active { opacity:.55; }
   film.addEventListener('dblclick', () => { if (!touch) toggleFullscreen(); });
   el('fullscreen').onclick = toggleFullscreen;
   function renderFullscreen() {
-    const full = !!(document.fullscreenElement || film.webkitDisplayingFullscreen);
+    const full = !!(document.fullscreenElement || film.webkitDisplayingFullscreen || document.body.classList.contains('page-full'));
     el('fullscreen').classList.toggle('expanded',full);
     label(el('fullscreen'),full ? '退出全屏' : '全屏');
     reveal();
@@ -1184,17 +1247,21 @@ li a:active { opacity:.55; }
   film.addEventListener('webkitendfullscreen',renderFullscreen);
   renderFullscreen();
   // Pointer activation should leave Space and arrow keys with the movie.
-  for (const button of bar.querySelectorAll('.control-line button:not(#options)')) {
+  for (const button of bar.querySelectorAll('.control-line button:not([aria-controls])')) {
     button.addEventListener('click', e => { if (e.detail) focusFilm(); });
   }
   for (const input of [timeline,volume]) input.addEventListener('pointerup',focusFilm);
 
   function openPanel(id, focus) {
+    const picking = id === 'quality';
     for (const panel of settings.children) panel.hidden = panel.id !== id;
     if (!tip.hidden) dismissSuggestion();
+    settings.dataset.view = id;
+    settings.setAttribute('aria-label', picking ? '清晰度' : '播放设置');
     settings.hidden = false;
     screen.classList.add('menu-open');
-    options.setAttribute('aria-expanded','true');
+    options.setAttribute('aria-expanded', String(!picking));
+    qualityButton.setAttribute('aria-expanded', String(picking));
     settings.scrollTop = 0;
     if (focus) {
       const panel = el(id);
@@ -1206,24 +1273,41 @@ li a:active { opacity:.55; }
     settings.hidden = true;
     screen.classList.remove('menu-open');
     options.setAttribute('aria-expanded','false');
+    qualityButton.setAttribute('aria-expanded','false');
     reveal();
   }
-  options.onclick = e => {
-    if (settings.hidden) openPanel('preferences',!e.detail);
-    else closeSettings();
-  };
+  function toggleMenu(button, id, event) {
+    if (button.getAttribute('aria-expanded') === 'true') {
+      closeSettings();
+      if (event.detail) focusFilm();
+    } else openPanel(id, !event.detail);
+  }
+  qualityButton.onclick = e => toggleMenu(qualityButton, 'quality', e);
+  options.onclick = e => toggleMenu(options, 'preferences', e);
   document.addEventListener('pointerdown', e => {
-    if (!settings.hidden && !settings.contains(e.target) && !options.contains(e.target) && e.target !== film) closeSettings();
+    if (settings.hidden || e.target === film || settings.contains(e.target)) return;
+    if (!options.contains(e.target) && !qualityButton.contains(e.target)) closeSettings();
   });
   document.addEventListener('focusin', e => {
     if (!settings.hidden && !bar.contains(e.target) && e.target !== film) closeSettings();
   });
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && !settings.hidden) {
+    if (e.key !== 'Escape') return;
+    if (!settings.hidden) {
       e.preventDefault();
+      const owner = settings.dataset.view === 'quality' ? qualityButton : options;
       closeSettings();
-      options.focus({preventScroll:true});
+      owner.focus({preventScroll:true});
+    } else if (document.body.classList.contains('page-full')) {
+      e.preventDefault();
+      toggleFullscreen();
     }
+  });
+  el('quality').addEventListener('keydown', e => {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault();
+    const buttons = [...el('quality').querySelectorAll('button')];
+    buttons[(buttons.indexOf(e.target) + 1) % buttons.length].focus({preventScroll:true});
   });
   for (const rate of [.25,.5,.75,1,1.25,1.5,1.75,2]) {
     const button = document.createElement('button');
@@ -1349,14 +1433,28 @@ li a:active { opacity:.55; }
     focusFilm();
   };
   async function toggleFullscreen() {
-    try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else if (film.webkitDisplayingFullscreen) film.webkitExitFullscreen();
-      else if (screen.requestFullscreen && document.fullscreenEnabled !== false) await screen.requestFullscreen();
-      else if (film.webkitEnterFullscreen) film.webkitEnterFullscreen();
-    } catch {
-      // The host may block fullscreen. Keep inline playback uninterrupted.
+    closeSettings();
+    const page = document.body.classList;
+    if (page.contains('page-full')) {
+      page.remove('page-full');
+    } else if (document.fullscreenElement) {
+      await document.exitFullscreen().catch(() => {});
+    } else if (film.webkitDisplayingFullscreen && film.webkitExitFullscreen) {
+      film.webkitExitFullscreen();
+    } else {
+      try {
+        if (screen.requestFullscreen && document.fullscreenEnabled !== false) {
+          await screen.requestFullscreen();
+        } else {
+          page.add('page-full');
+        }
+      } catch {
+        page.add('page-full');
+      }
     }
+    fitViewport();
+    renderFullscreen();
+    focusFilm();
   }
   document.addEventListener('keydown', e => {
     if (e.defaultPrevented || e.isComposing || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
@@ -1370,7 +1468,7 @@ li a:active { opacity:.55; }
     e.preventDefault();
     e.stopPropagation();
     if (e.repeat && (key === ' ' || key === 'Enter')) return;
-    if (key === 'Enter' && (start.hidden || document.fullscreenElement || film.webkitDisplayingFullscreen)) {
+    if (key === 'Enter' && (start.hidden || document.fullscreenElement || film.webkitDisplayingFullscreen || document.body.classList.contains('page-full'))) {
       toggleFullscreen();
     } else if (!start.hidden && !arrow) {
       start.click();
@@ -1394,6 +1492,7 @@ li a:active { opacity:.55; }
     return match ? Math.min(131.6, Number(match[1])) : 0;
   }
   film.controls = false;
+  film.playsInline = true;
   start.hidden = false;
   requested = hashTime();
   window.addEventListener('hashchange', () => { allowFollowing(); play(hashTime()); });

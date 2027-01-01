@@ -89,7 +89,7 @@ main { display:grid; grid-template-columns:minmax(0,1fr) var(--rail); gap:var(--
   background:#000;
 }
 #film { display:block; position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
-/* The page owns the playback menu so resolution and speed stay together. */
+/* Keep the web controls above the inline video, including in fullscreen. */
 #screen { container-type:size; touch-action:manipulation; }
 #screen:fullscreen { width:100%; height:100%; border-radius:0; }
 #film:focus-visible { outline:2px solid #fff; outline-offset:-3px; }
@@ -97,6 +97,8 @@ main { display:grid; grid-template-columns:minmax(0,1fr) var(--rail); gap:var(--
 #transport {
   --pad:clamp(12px,1.6vw,26px);
   --key:44px;
+  --quality-width:64px;
+  z-index:1;
   position:absolute;
   inset:0;
   color:white;
@@ -135,6 +137,7 @@ main { display:grid; grid-template-columns:minmax(0,1fr) var(--rail); gap:var(--
 #transport svg { width:21px; height:21px; fill:currentColor; flex:none; }
 #transport :focus-visible { outline:2px solid white; outline-offset:-2px; }
 #clock {
+  min-width:0; overflow:hidden;
   margin-right:auto;
   padding:0 6px;
   font-size:14px;
@@ -283,6 +286,7 @@ main { display:grid; grid-template-columns:minmax(0,1fr) var(--rail); gap:var(--
 
 /* A temporary buffering action, separate from the permanent settings menu. */
 #quality-tip {
+  z-index:2;
   position:absolute;
   left:clamp(12px,1.5vw,24px);
   bottom:calc(86px + var(--bottom));
@@ -525,4 +529,59 @@ li a:active { opacity:.55; }
     line-height:1.2;
   }
 }
+/* Keep the live resolution in the same row on touch and pointer devices. */
+#quality-button {
+  width:var(--quality-width);
+  border-radius:12px;
+  font:600 14px/1 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+  font-variant-numeric:tabular-nums;
+  text-shadow:0 1px 4px #0006;
+  touch-action:manipulation;
+}
+#quality-button[aria-expanded=true] { background:#ffffff26; }
+#settings[data-view="quality"] {
+  --lift:calc(var(--key) + 34px + max(6px,var(--pad) - 10px));
+  width:128px;
+  right:calc(var(--pad) - 11px + 2 * var(--key) + var(--quality-width) / 2 - 64px);
+  bottom:var(--lift);
+  max-height:calc(100% - var(--lift) - 4px);
+}
+#quality button { min-height:44px; font-weight:500; touch-action:manipulation; }
+#quality [aria-pressed=true] { font-weight:650; }
+@media (max-width:465px) {
+  #transport { --quality-width:58px; }
+  #clock { font-size:13px; padding:0 1px; }
+}
+@media (max-width:350px) {
+  #transport { --key:40px; --quality-width:54px; }
+  #quality-button { font-size:13px; }
+}
+@container (max-width: 350px) {
+  #transport { --key:40px; --quality-width:54px; }
+  #quality-button { font-size:13px; }
+}
+@container (max-width: 305px) {
+  #transport { --key:36px; }
+  #clock .duration { display:none; }
+}
+@container (max-height: 201px) {
+  #settings[data-view="quality"] button { min-height:40px; }
+}
+@container (max-height: 175px) {
+  #settings[data-view="quality"] {
+    bottom:50%; right:50%; transform:translate(50%,50%);
+    max-height:calc(100% - 8px);
+  }
+}
+
+/* If element fullscreen is unavailable, expand the whole player in the page.
+   A video-only system player would leave the resolution and speed menus behind. */
+body.page-full #screen {
+  position:fixed; inset:0; z-index:10;
+  width:100%; height:var(--page-height); border-radius:0;
+}
+body.page-full header, body.page-full aside { visibility:hidden; }
+body.page-full #transport { --pad:max(16px,var(--left),var(--right)); }
+body.page-full .control-bar { padding-bottom:max(6px,var(--bottom)); }
+body.page-full #settings[data-view="quality"] { --lift:calc(var(--key) + 34px + max(6px,var(--bottom))); }
 @media (prefers-reduced-motion:reduce) { * { transition:none!important; } }

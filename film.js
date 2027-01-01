@@ -256,6 +256,7 @@
   const bar = el('transport');
   const settings = el('settings');
   const options = el('options');
+  const qualityButton = el('quality-button');
   const timeline = el('timeline');
   const volume = el('volume');
   const sources = {1080:film.getAttribute('src'), 720:film.dataset.sdSrc};
@@ -377,6 +378,7 @@
     }
     quality = next;
     el('quality-value').textContent = next + 'p';
+    qualityButton.setAttribute('aria-label', '清晰度，当前 ' + next + 'p');
     for (const button of el('quality').querySelectorAll('[data-quality]')) {
       button.setAttribute('aria-pressed', String(button.dataset.quality === next));
     }
@@ -413,7 +415,8 @@
     const duration = Number.isFinite(film.duration) ? film.duration : 131.64;
     const clock = formatTime(t) + ' / ' + formatTime(duration);
     if (el('clock').textContent !== clock) {
-      el('clock').textContent = clock;
+      el('elapsed').textContent = formatTime(t);
+      el('duration').textContent = ' / ' + formatTime(duration);
       timeline.setAttribute('aria-valuetext',clock);
     }
     timeline.max = duration;
@@ -483,7 +486,7 @@
   film.addEventListener('dblclick', () => { if (!touch) toggleFullscreen(); });
   el('fullscreen').onclick = toggleFullscreen;
   function renderFullscreen() {
-    const full = !!(document.fullscreenElement || film.webkitDisplayingFullscreen);
+    const full = !!(document.fullscreenElement || film.webkitDisplayingFullscreen || document.body.classList.contains('page-full'));
     el('fullscreen').classList.toggle('expanded',full);
     label(el('fullscreen'),full ? '退出全屏' : '全屏');
     reveal();
@@ -492,17 +495,21 @@
   film.addEventListener('webkitendfullscreen',renderFullscreen);
   renderFullscreen();
   // Pointer activation should leave Space and arrow keys with the movie.
-  for (const button of bar.querySelectorAll('.control-line button:not(#options)')) {
+  for (const button of bar.querySelectorAll('.control-line button:not([aria-controls])')) {
     button.addEventListener('click', e => { if (e.detail) focusFilm(); });
   }
   for (const input of [timeline,volume]) input.addEventListener('pointerup',focusFilm);
 
   function openPanel(id, focus) {
+    const picking = id === 'quality';
     for (const panel of settings.children) panel.hidden = panel.id !== id;
     if (!tip.hidden) dismissSuggestion();
+    settings.dataset.view = id;
+    settings.setAttribute('aria-label', picking ? '清晰度' : '播放设置');
     settings.hidden = false;
     screen.classList.add('menu-open');
-    options.setAttribute('aria-expanded','true');
+    options.setAttribute('aria-expanded', String(!picking));
+    qualityButton.setAttribute('aria-expanded', String(picking));
     settings.scrollTop = 0;
     if (focus) {
       const panel = el(id);
@@ -514,24 +521,41 @@
     settings.hidden = true;
     screen.classList.remove('menu-open');
     options.setAttribute('aria-expanded','false');
+    qualityButton.setAttribute('aria-expanded','false');
     reveal();
   }
-  options.onclick = e => {
-    if (settings.hidden) openPanel('preferences',!e.detail);
-    else closeSettings();
-  };
+  function toggleMenu(button, id, event) {
+    if (button.getAttribute('aria-expanded') === 'true') {
+      closeSettings();
+      if (event.detail) focusFilm();
+    } else openPanel(id, !event.detail);
+  }
+  qualityButton.onclick = e => toggleMenu(qualityButton, 'quality', e);
+  options.onclick = e => toggleMenu(options, 'preferences', e);
   document.addEventListener('pointerdown', e => {
-    if (!settings.hidden && !settings.contains(e.target) && !options.contains(e.target) && e.target !== film) closeSettings();
+    if (settings.hidden || e.target === film || settings.contains(e.target)) return;
+    if (!options.contains(e.target) && !qualityButton.contains(e.target)) closeSettings();
   });
   document.addEventListener('focusin', e => {
     if (!settings.hidden && !bar.contains(e.target) && e.target !== film) closeSettings();
   });
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && !settings.hidden) {
+    if (e.key !== 'Escape') return;
+    if (!settings.hidden) {
       e.preventDefault();
+      const owner = settings.dataset.view === 'quality' ? qualityButton : options;
       closeSettings();
-      options.focus({preventScroll:true});
+      owner.focus({preventScroll:true});
+    } else if (document.body.classList.contains('page-full')) {
+      e.preventDefault();
+      toggleFullscreen();
     }
+  });
+  el('quality').addEventListener('keydown', e => {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault();
+    const buttons = [...el('quality').querySelectorAll('button')];
+    buttons[(buttons.indexOf(e.target) + 1) % buttons.length].focus({preventScroll:true});
   });
   for (const rate of [.25,.5,.75,1,1.25,1.5,1.75,2]) {
     const button = document.createElement('button');
@@ -657,14 +681,28 @@
     focusFilm();
   };
   async function toggleFullscreen() {
-    try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else if (film.webkitDisplayingFullscreen) film.webkitExitFullscreen();
-      else if (screen.requestFullscreen && document.fullscreenEnabled !== false) await screen.requestFullscreen();
-      else if (film.webkitEnterFullscreen) film.webkitEnterFullscreen();
-    } catch {
-      // The host may block fullscreen. Keep inline playback uninterrupted.
+    closeSettings();
+    const page = document.body.classList;
+    if (page.contains('page-full')) {
+      page.remove('page-full');
+    } else if (document.fullscreenElement) {
+      await document.exitFullscreen().catch(() => {});
+    } else if (film.webkitDisplayingFullscreen && film.webkitExitFullscreen) {
+      film.webkitExitFullscreen();
+    } else {
+      try {
+        if (screen.requestFullscreen && document.fullscreenEnabled !== false) {
+          await screen.requestFullscreen();
+        } else {
+          page.add('page-full');
+        }
+      } catch {
+        page.add('page-full');
+      }
     }
+    fitViewport();
+    renderFullscreen();
+    focusFilm();
   }
   document.addEventListener('keydown', e => {
     if (e.defaultPrevented || e.isComposing || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
@@ -678,7 +716,7 @@
     e.preventDefault();
     e.stopPropagation();
     if (e.repeat && (key === ' ' || key === 'Enter')) return;
-    if (key === 'Enter' && (start.hidden || document.fullscreenElement || film.webkitDisplayingFullscreen)) {
+    if (key === 'Enter' && (start.hidden || document.fullscreenElement || film.webkitDisplayingFullscreen || document.body.classList.contains('page-full'))) {
       toggleFullscreen();
     } else if (!start.hidden && !arrow) {
       start.click();
@@ -702,6 +740,7 @@
     return match ? Math.min(131.6, Number(match[1])) : 0;
   }
   film.controls = false;
+  film.playsInline = true;
   start.hidden = false;
   requested = hashTime();
   window.addEventListener('hashchange', () => { allowFollowing(); play(hashTime()); });

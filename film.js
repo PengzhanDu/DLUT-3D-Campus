@@ -204,11 +204,13 @@
     document.body.classList.add('playing');
     tick();
   });
-  film.addEventListener('pause',() => {
-    document.body.classList.remove('playing');
-    cancelAnimationFrame(anim);
-    update(true);
-  });
+  for (const event of ['pause', 'waiting', 'ended', 'error']) {
+    film.addEventListener(event, () => {
+      document.body.classList.remove('playing');
+      cancelAnimationFrame(anim);
+      update(true);
+    });
+  }
   film.addEventListener('ended',() => {
     requested = 0;
     start.classList.add('replay');

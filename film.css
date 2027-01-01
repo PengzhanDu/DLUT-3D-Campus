@@ -12,10 +12,10 @@
   --left: env(safe-area-inset-left, 0px);
   --right: env(safe-area-inset-right, 0px);
   --bar: clamp(50px, 4vw, 74px);
-  --rail: clamp(230px, 19vw, 338px);
-  --gutter: clamp(28px, 3.2vw, 64px);
+  --rail: clamp(260px, 22.5vw, 410px);
+  --gutter: clamp(24px, 2.5vw, 64px);
   --between: clamp(24px, 4.5vh, 56px);
-  --outside: clamp(24px, 4vw, 100px);
+  --outside: clamp(24px, 2.6vw, 100px);
   --room: clamp(20px, 4vh, 64px);
   --film-height: calc(var(--page-height) - var(--top) - var(--bottom) - var(--room) * 2 - var(--between) - var(--bar));
   --row: 42px;
@@ -48,7 +48,7 @@ button { border: 0; padding: 0; cursor: pointer; background: none; }
 a:focus-visible, button:focus-visible { outline: 3px solid #2285db; outline-offset: 3px; }
 button, img, nav { -webkit-user-select: none; user-select: none; }
 .theater {
-  width: min(1740px,100%,calc(var(--film-height) * 16 / 9 + var(--rail) + var(--gutter)));
+  width: min(1800px,100%,calc(var(--film-height) * 16 / 9 + var(--rail) + var(--gutter)));
   display: grid;
   grid-template-rows: var(--bar) minmax(0,1fr);
   gap: var(--between);
@@ -152,8 +152,23 @@ aside { display:grid; grid-template-rows:auto minmax(0,1fr); gap:clamp(8px,1vw,1
   overscroll-behavior-y:none;
   -webkit-overflow-scrolling:touch;
   touch-action:pan-y pinch-zoom;
-  scrollbar-width:thin;
-  scrollbar-color:#c9c9cc transparent;
+}
+/* Keep the gutter in place so hovering never shifts the times. */
+@media (any-hover:hover) {
+  aside { --thumb:transparent; }
+  aside:hover { --thumb:rgba(60,60,67,.27); }
+  #chapters::-webkit-scrollbar { width:10px; background:transparent; }
+  #chapters::-webkit-scrollbar-button { display:none; }
+  #chapters::-webkit-scrollbar-thumb {
+    border:2px solid transparent;
+    border-radius:10px;
+    background:var(--thumb) padding-box;
+  }
+  #chapters::-webkit-scrollbar-thumb:hover { background-color:rgba(60,60,67,.45); }
+  #chapters::-webkit-scrollbar-thumb:active { background-color:rgba(60,60,67,.60); }
+  @supports not selector(::-webkit-scrollbar) {
+    #chapters { scrollbar-width:thin; scrollbar-color:var(--thumb) transparent; }
+  }
 }
 ol { list-style:none; margin:0; padding:0; min-height:100%; display:flex; flex-direction:column; }
 li { flex:1 0 var(--row); min-height:var(--row); display:flex; }
@@ -184,7 +199,24 @@ li a[aria-current] span::before {
   clip-path:polygon(8% 2%,98% 50%,8% 98%);
 }
 .playing li a[aria-current] span::before {
-  clip-path:polygon(0 33%,19% 33%,19% 87%,0 87%,0 33%,39% 33%,39% 0,58% 0,58% 100%,39% 100%,39% 33%,80% 33%,80% 16%,99% 16%,99% 76%,80% 76%,80% 33%);
+  --bar-fill:linear-gradient(currentColor,currentColor);
+  clip-path:none;
+  background:var(--bar-fill) left center, var(--bar-fill) center, var(--bar-fill) right center;
+  background-repeat:no-repeat;
+  background-size:20% 50%,20% 100%,20% 65%;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .playing li a[aria-current] span::before {
+    animation:equalizer 1.35s ease-in-out infinite;
+  }
+}
+@keyframes equalizer {
+  0%,100% { background-size:20% 50%,20% 100%,20% 65%; }
+  16%     { background-size:20% 90%,20% 55%,20% 30%; }
+  33%     { background-size:20% 35%,20% 75%,20% 95%; }
+  50%     { background-size:20% 70%,20% 30%,20% 55%; }
+  67%     { background-size:20% 100%,20% 80%,20% 35%; }
+  83%     { background-size:20% 30%,20% 55%,20% 85%; }
 }
 @media (hover:hover) { li a:hover, li a:hover time { color:var(--blue); } }
 li a:active { opacity:.55; }
@@ -207,7 +239,7 @@ li a:active { opacity:.55; }
 
 /* Keep the video visible in short, wide in-app browser windows. */
 @media (max-height:610px) and (orientation:landscape) {
-  :root { --outside:18px; --bar:42px; --room:10px; --between:12px; --gutter:20px; --rail:clamp(186px,24vw,235px); --row:40px; }
+  :root { --outside:18px; --bar:42px; --room:10px; --between:12px; --gutter:20px; --row:40px; }
   .school { width:134px; }
   .motto { width:189px; }
   .brand { gap:14px; }
@@ -222,6 +254,9 @@ li a:active { opacity:.55; }
   #screen { border-radius:10px; }
   .start { --offset:14px; }
   .play { width:42px; }
+}
+@media (max-height:610px) and (orientation:landscape) and (max-width:1000px) {
+  :root { --rail:clamp(186px,24vw,235px); }
 }
 
 @media (max-width:1000px) and (max-aspect-ratio:13/11), (max-aspect-ratio:1/1) {

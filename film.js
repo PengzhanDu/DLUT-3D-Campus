@@ -12,6 +12,7 @@
   const path = pts => 'M' + pts.map(([x,y]) => x + ' ' + y).join('L');
   const nameAt = n => entries[n].querySelector('span').textContent;
   const list = el('chapters');
+  const navigation = list.closest('aside');
   const menu = el('more');
   const nav = menu.closest('nav');
   const closeMenu = () => menu.setAttribute('aria-expanded', 'false');
@@ -47,20 +48,59 @@
   if (viewport) viewport.addEventListener('resize', fitViewport);
   fitViewport();
 
-  // Never move the page or the player to show the next chapter.
-  // Respect manual list browsing until the viewer explicitly chooses a place.
-  let browsing = false;
+  // Only scroll the list. Track our own writes so momentum and scrollbar
+  // drags interrupt the animation, but the animation never interrupts itself.
+  let selected = -1;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let followFrame = 0;
+  let followTarget = 0;
+  let lastTop = list.scrollTop;
+  let resumeTimer = 0;
+  let dragging = false;
   let touching = false;
   let lastY = 0;
-  list.addEventListener('wheel', () => { browsing = true; }, {passive:true});
+  function stopFollowing() {
+    cancelAnimationFrame(followFrame);
+    followFrame = 0;
+  }
+  function allowFollowing() {
+    clearTimeout(resumeTimer);
+    resumeTimer = 0;
+  }
+  function browseList() {
+    stopFollowing();
+    clearTimeout(resumeTimer);
+    resumeTimer = setTimeout(() => {
+      resumeTimer = 0;
+      if (!film.paused && !film.ended) showCurrent(selected);
+    }, 4000);
+  }
+  list.addEventListener('scroll', () => {
+    if (list.hidden || Math.abs(list.scrollTop - lastTop) < .5) return;
+    lastTop = list.scrollTop;
+    browseList();
+  }, {passive:true});
+  list.addEventListener('wheel', browseList, {passive:true});
+  list.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch' || e.button !== 0) return;
+    dragging = true;
+    browseList();
+  });
+  for (const evt of ['pointerup','pointercancel','blur']) {
+    window.addEventListener(evt, () => {
+      if (!dragging) return;
+      dragging = false;
+      browseList();
+    });
+  }
   list.addEventListener('touchstart', e => {
+    browseList();
     touching = true;
     lastY = e.touches[0].clientY;
   }, {passive:true});
   const chainGuard = !CSS.supports('overscroll-behavior-y', 'contain');
   list.addEventListener('touchmove', e => {
     if (e.touches.length !== 1) return;
-    browsing = true;
     const y = e.touches[0].clientY;
     const atTop = list.scrollTop <= 0 && y > lastY;
     const atBottom = list.scrollTop + list.clientHeight >= list.scrollHeight - 1 && y < lastY;
@@ -68,16 +108,41 @@
     lastY = y;
   }, {passive:!chainGuard});
   for (const evt of ['touchend','touchcancel']) {
-    list.addEventListener(evt, () => { touching = false; }, {passive:true});
+    list.addEventListener(evt, e => {
+      touching = e.touches.length > 0;
+      browseList();
+    }, {passive:true});
   }
-  function showCurrent(index) {
-    if (browsing || touching || list.hidden) return;
+  function showCurrent(index, instant = false) {
+    if (index < 0 || resumeTimer || touching || dragging || list.hidden || !list.clientHeight) return;
     const pane = list.getBoundingClientRect();
     const row = entries[index].getBoundingClientRect();
-    if (row.bottom > pane.bottom + 1) list.scrollTop += row.bottom - pane.bottom + 1;
-    if (row.top < pane.top - 1) list.scrollTop -= pane.top - row.top + 1;
+    const from = list.scrollTop;
+    const centered = from + (row.top + row.bottom - pane.top - pane.bottom) / 2;
+    const to = Math.max(0, Math.min(list.scrollHeight - list.clientHeight, centered));
+    if (!instant && followFrame && Math.abs(to - followTarget) < 1) return;
+    stopFollowing();
+    lastTop = from;
+    if (Math.abs(to - from) < .75) return;
+    function place(top) {
+      list.scrollTop = top;
+      lastTop = list.scrollTop;
+    }
+    if (instant || reducedMotion.matches) return place(to);
+    followTarget = to;
+    const startTime = performance.now();
+    function step(now) {
+      if (list.hidden) return stopFollowing();
+      if (Math.abs(list.scrollTop - lastTop) >= .5) return browseList();
+      const t = Math.min(1, Math.max(0, (now - startTime) / 300));
+      place(from + (to - from) * (1 - (1 - t) ** 3));
+      followFrame = t < 1 ? requestAnimationFrame(step) : 0;
+    }
+    followFrame = requestAnimationFrame(step);
   }
-  let selected = -1;
+  if (window.ResizeObserver) {
+    new ResizeObserver(() => showCurrent(selected, true)).observe(list);
+  }
   let frameKey = -1;
   let anim = 0;
   let initiated = false;
@@ -92,7 +157,7 @@
         else a.removeAttribute('aria-current');
       });
       el('here').textContent = nameAt(index);
-      if (index !== selected) showCurrent(index);
+      if (index !== selected) showCurrent(index, selected < 0);
       selected = index;
     }
     if (el('map').hidden || !route.length) return;
@@ -115,15 +180,19 @@
       tab.tabIndex = i === active ? 0 : -1;
     });
     update(true);
-    if (!active) showCurrent(selected);
+    if (active) stopFollowing();
+    else showCurrent(selected, true);
     tick();
   }
   tabs.forEach((tab,i) => {
-    tab.onclick = () => selectTab(i);
+    tab.onclick = () => {
+      selectTab(i);
+      tab.focus({preventScroll:true});
+    };
     tab.onkeydown = e => {
-      if (['ArrowLeft','ArrowRight','End','Home'].includes(e.key)) {
+      if (e.key === 'Home' || e.key === 'End') {
         e.preventDefault();
-        const next = e.key === 'End' ? 1 : e.key === 'Home' ? 0 : 1 - i;
+        const next = e.key === 'End' ? 1 : 0;
         tabs[next].focus({preventScroll:true});
         selectTab(next);
       }
@@ -190,10 +259,11 @@
     film.focus({preventScroll:true});
   }
   function go(t) {
-    browsing = false;
+    allowFollowing();
     history.replaceState(null,'','#t=' + t);
     play(t);
     focusFilm();
+    showCurrent(selected);
   }
   entries.forEach((link,i) => {
     // Also expose each stop to Tab in WebKit's controls-only navigation mode.
@@ -213,6 +283,7 @@
   film.addEventListener('playing', () => {
     document.body.classList.add('playing');
     tick();
+    showCurrent(selected);
   });
   for (const event of ['pause', 'waiting', 'ended', 'error']) {
     film.addEventListener(event, () => {
@@ -231,7 +302,7 @@
   });
   el('retry').onclick = () => { film.load(); play(requested); focusFilm(); };
   start.onclick = () => {
-    if (film.ended) browsing = false;
+    if (film.ended) allowFollowing();
     play(requested);
     focusFilm();
   };
@@ -251,26 +322,29 @@
       return;
     }
     if (e.defaultPrevented || e.isComposing || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
-    if (e.target !== document.body && (e.target !== film || nativeControls)) return;
     const key = e.code === 'Space' ? ' ' : e.key;
-    if (![' ', 'Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(key)) return;
-    if (!error.hidden || (!start.hidden && key !== ' ' && key !== 'Enter')) return;
+    const arrow = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(key);
+    if (!arrow && key !== ' ' && key !== 'Enter') return;
+    const inNavigation = arrow && navigation.contains(e.target);
+    if (!inNavigation && e.target !== document.body && (e.target !== film || nativeControls)) return;
+    if (!error.hidden || (!start.hidden && arrow && !inNavigation)) return;
     // Capture handled shortcuts before the native video controls act on them.
     e.preventDefault();
     e.stopPropagation();
     if (e.repeat && (key === ' ' || key === 'Enter')) return;
     if (key === 'Enter' && (start.hidden || document.fullscreenElement || film.webkitDisplayingFullscreen)) {
       toggleFullscreen();
-    } else if (!start.hidden) {
+    } else if (!start.hidden && !arrow) {
       start.click();
     } else if (key === ' ') {
       if (film.paused) play(film.currentTime);
       else film.pause();
     } else if (key === 'ArrowLeft' || key === 'ArrowRight') {
-      browsing = false;
       const end = Number.isFinite(film.duration) ? film.duration : 131.6;
-      const next = film.currentTime + (key === 'ArrowLeft' ? -5 : 5);
-      film.currentTime = Math.max(0, Math.min(end, next));
+      const next = (start.hidden ? film.currentTime : requested) + (key === 'ArrowLeft' ? -5 : 5);
+      const target = Math.max(0, Math.min(end, next));
+      if (!start.hidden) requested = target;
+      film.currentTime = target;
       update();
     } else {
       const percent = Math.round(film.volume * 100) + (key === 'ArrowUp' ? 5 : -5);
@@ -285,7 +359,7 @@
   film.controls = false;
   start.hidden = false;
   requested = hashTime();
-  window.addEventListener('hashchange', () => { browsing = false; play(hashTime()); });
+  window.addEventListener('hashchange', () => { allowFollowing(); play(hashTime()); });
   update(true);
   if (requested || document.referrer.startsWith('https://github.com/')) play(requested);
 })();

@@ -269,7 +269,7 @@
   // remains available independently of this one-way suggestion.
   const tip = el('quality-tip');
   const lower = el('lower');
-  const waitLimit = 3500;
+  const waitLimit = 5000;
   let blockedSince = null;
   let slowTimer = 0;
   let dismissed = false;

@@ -182,12 +182,22 @@
     });
     update(true);
   }
+  // Selecting a stop hands the keyboard back to the movie. Tabbing into
+  // the browser's media controls must still allow native button activation.
+  let nativeControls = false;
+  function focusFilm() {
+    nativeControls = false;
+    film.focus({preventScroll:true});
+  }
   function go(t) {
     browsing = false;
     history.replaceState(null,'','#t=' + t);
     play(t);
+    focusFilm();
   }
   entries.forEach((link,i) => {
+    // Also expose each stop to Tab in WebKit's controls-only navigation mode.
+    link.tabIndex = 0;
     link.addEventListener('click',e => {
       if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
@@ -219,19 +229,55 @@
     start.hidden = false;
     history.replaceState(null,'',location.pathname);
   });
-  el('retry').onclick = () => { film.load(); play(requested); };
+  el('retry').onclick = () => { film.load(); play(requested); focusFilm(); };
   start.onclick = () => {
     if (film.ended) browsing = false;
     play(requested);
+    focusFilm();
   };
-  document.addEventListener('keydown',e => {
-    if (e.code !== 'Space' || e.repeat || e.altKey || e.metaKey || e.ctrlKey ||
-        e.target.closest('button,a,video,input,textarea,[contenteditable]')) return;
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else if (film.webkitDisplayingFullscreen) film.webkitExitFullscreen();
+      else if (film.requestFullscreen && document.fullscreenEnabled !== false) await film.requestFullscreen();
+      else if (film.webkitEnterFullscreen) film.webkitEnterFullscreen();
+    } catch {
+      // The host may block fullscreen. Keep inline playback uninterrupted.
+    }
+  }
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Tab') {
+      nativeControls = true;
+      return;
+    }
+    if (e.defaultPrevented || e.isComposing || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    if (e.target !== document.body && (e.target !== film || nativeControls)) return;
+    const key = e.code === 'Space' ? ' ' : e.key;
+    if (![' ', 'Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(key)) return;
+    if (!error.hidden || (!start.hidden && key !== ' ' && key !== 'Enter')) return;
+    // Capture handled shortcuts before the native video controls act on them.
     e.preventDefault();
-    if (!start.hidden) start.click();
-    else if (!film.paused) film.pause();
-    else play(film.currentTime);
-  });
+    e.stopPropagation();
+    if (e.repeat && (key === ' ' || key === 'Enter')) return;
+    if (key === 'Enter' && (start.hidden || document.fullscreenElement || film.webkitDisplayingFullscreen)) {
+      toggleFullscreen();
+    } else if (!start.hidden) {
+      start.click();
+    } else if (key === ' ') {
+      if (film.paused) play(film.currentTime);
+      else film.pause();
+    } else if (key === 'ArrowLeft' || key === 'ArrowRight') {
+      browsing = false;
+      const end = Number.isFinite(film.duration) ? film.duration : 131.6;
+      const next = film.currentTime + (key === 'ArrowLeft' ? -5 : 5);
+      film.currentTime = Math.max(0, Math.min(end, next));
+      update();
+    } else {
+      const percent = Math.round(film.volume * 100) + (key === 'ArrowUp' ? 5 : -5);
+      film.volume = Math.max(0, Math.min(100, percent)) / 100;
+      if (key === 'ArrowUp') film.muted = false;
+    }
+  }, true);
   function hashTime() {
     const match = location.hash.match(/^#t=(\d+(?:\.\d+)?)$/);
     return match ? Math.min(131.6, Number(match[1])) : 0;

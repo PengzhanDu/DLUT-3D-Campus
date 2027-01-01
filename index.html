@@ -14,9 +14,9 @@
   <meta property="og:url" content="https://pengzhandu.github.io/DLUT-3D-Campus/">
   <link rel="icon" type="image/svg+xml" href="crest.svg">
   <link rel="preload" as="image" href="linggong-road.png" fetchpriority="high">
-  <link rel="stylesheet" href="film.css?v=5">
+  <link rel="stylesheet" href="film.css?v=6">
   <script src="route.js" defer></script>
-  <script src="film.js?v=5" defer></script>
+  <script src="film.js?v=6" defer></script>
 </head>
 <body>
   <div class="theater">
@@ -40,9 +40,10 @@
 
     <main>
       <section id="screen" aria-label="影片">
-        <video id="film" width="1920" height="1080" poster="linggong-road.png" controls playsinline webkit-playsinline x5-playsinline preload="none" aria-label="凌工路二号 · 大连理工大学三维航拍" src="凌工路二号.mp4">
+        <video id="film" width="1920" height="1080" poster="linggong-road.png" controls playsinline webkit-playsinline x5-playsinline preload="none" aria-label="凌工路二号 · 大连理工大学三维航拍" aria-describedby="shortcuts" aria-keyshortcuts="Space Enter ArrowLeft ArrowRight ArrowUp ArrowDown" src="凌工路二号.mp4">
           <a href="https://github.com/PengzhanDu/DLUT-3D-Campus/releases/download/v2.0.0/Linggong-Road-No2.mp4">下载《凌工路二号》</a>
         </video>
+        <span class="sr-only" id="shortcuts">空格暂停或继续，左右方向键后退或前进五秒，上下方向键调节音量，回车切换全屏。</span>
         <button class="start" type="button" aria-label="播放《凌工路二号》" hidden>
           <span class="play">
             <svg class="play-icon" viewBox="0 0 28 28" aria-hidden="true"><path d="M7 5.35c0-1.65 1.49-2.47 3-1.57l14 8.63c1.39.85 1.39 2.33 0 3.18l-14 8.63c-1.51.9-3 .08-3-1.57Z"/></svg>
@@ -65,19 +66,26 @@
           <section id="chapters" role="tabpanel" aria-labelledby="chapters-tab">
             <ol>
               <li><a href="#t=0" data-at="0" aria-current="true"><span>凌水湖与彩虹桥</span><time datetime="PT0S">00:00</time></a></li>
+              <li><a href="#t=12" data-at="12"><span>西部转盘</span><time datetime="PT12S">00:12</time></a></li>
               <li><a href="#t=14.6" data-at="14.6"><span>令希图书馆</span><time datetime="PT14.6S">00:14</time></a></li>
               <li><a href="#t=22.5" data-at="22.5"><span>化工楼</span><time datetime="PT22.5S">00:22</time></a></li>
-              <li><a href="#t=30" data-at="30"><span>西部校区宿舍</span><time datetime="PT30S">00:30</time></a></li>
+              <li><a href="#t=28" data-at="28"><span>西部校区宿舍</span><time datetime="PT28S">00:28</time></a></li>
+              <li><a href="#t=35" data-at="35"><span>西校区体育场</span><time datetime="PT35S">00:35</time></a></li>
               <li><a href="#t=37" data-at="37"><span>机械楼</span><time datetime="PT37S">00:37</time></a></li>
-              <li><a href="#t=45.3" data-at="45.3"><span>未来学习中心</span><time datetime="PT45.3S">00:45</time></a></li>
+              <li><a href="#t=38" data-at="38"><span>材料楼</span><time datetime="PT38S">00:38</time></a></li>
+              <li><a href="#t=41" data-at="41"><span>中心食堂</span><time datetime="PT41S">00:41</time></a></li>
+              <li><a href="#t=43" data-at="43"><span>未来学习中心</span><time datetime="PT43S">00:43</time></a></li>
               <li><a href="#t=49" data-at="49"><span>八角楼</span><time datetime="PT49S">00:49</time></a></li>
+              <li><a href="#t=51" data-at="51"><span>建筑艺术馆</span><time datetime="PT51S">00:51</time></a></li>
               <li><a href="#t=53" data-at="53"><span>综合教学一号楼</span><time datetime="PT53S">00:53</time></a></li>
-              <li><a href="#t=58" data-at="58"><span>海晖楼</span><time datetime="PT58S">00:58</time></a></li>
-              <li><a href="#t=61" data-at="61"><span>海山楼</span><time datetime="PT61S">01:01</time></a></li>
+              <li><a href="#t=57" data-at="57"><span>海晖楼</span><time datetime="PT57S">00:57</time></a></li>
+              <li><a href="#t=60" data-at="60"><span>海山楼</span><time datetime="PT60S">01:00</time></a></li>
               <li><a href="#t=76" data-at="76"><span>大学生活动中心</span><time datetime="PT76S">01:16</time></a></li>
               <li><a href="#t=82" data-at="82"><span>创新创业学院</span><time datetime="PT82S">01:22</time></a></li>
-              <li><a href="#t=94.6" data-at="94.6"><span>刘长春体育馆</span><time datetime="PT94.6S">01:34</time></a></li>
+              <li><a href="#t=85" data-at="85"><span>工训中心</span><time datetime="PT85S">01:25</time></a></li>
+              <li><a href="#t=93" data-at="93" class="long-name"><span>刘长春体育馆与游泳馆</span><time datetime="PT93S">01:33</time></a></li>
               <li><a href="#t=101.2" data-at="101.2"><span>南门校名石</span><time datetime="PT101.2S">01:41</time></a></li>
+              <li><a href="#t=105" data-at="105"><span>中心田径场</span><time datetime="PT105S">01:45</time></a></li>
               <li><a href="#t=109.6" data-at="109.6"><span>伯川图书馆</span><time datetime="PT109.6S">01:49</time></a></li>
               <li><a href="#t=117.7" data-at="117.7"><span>主楼广场</span><time datetime="PT117.7S">01:57</time></a></li>
             </ol>

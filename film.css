@@ -311,8 +311,16 @@ li a:active { opacity:.55; }
   .motto { width:182px; }
 }
 @media (max-width:600px) and (min-aspect-ratio:13/11) {
-  :root { --rail:165px; --gutter:14px; --outside:12px; --row:36px; }
+  :root { --rail:182px; --gutter:12px; --outside:10px; --row:36px; }
   li a { padding:0 1px; font-size:13px; }
   .switch { height:31px; }
+}
+@media (max-width:900px) and (max-height:610px) and (min-aspect-ratio:13/11) {
+  li a.long-name { gap:4px; padding-inline:2px; }
+  li a.long-name span {
+    font-size:clamp(12px, calc((var(--rail) - 51px) / 11.5), 1em);
+    letter-spacing:-.02em;
+    line-height:1.2;
+  }
 }
 @media (prefers-reduced-motion:reduce) { * { transition:none!important; } }

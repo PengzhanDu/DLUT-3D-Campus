@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 510 74" width="510" height="74" role="img" aria-labelledby="watch-title">
+  <title id="watch-title">在线观看航拍短片《凌工路二号》</title>
+  <defs>
+    <linearGradient id="lake" x1="0" y1="0" x2="1" y2="0">
+      <stop stop-color="#074882"/>
+      <stop offset="0.66" stop-color="#0065ac"/>
+      <stop offset="1" stop-color="#087cae"/>
+    </linearGradient>
+    <clipPath id="frame"><rect width="510" height="74" rx="12"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="510" height="74" fill="url(#lake)"/>
+    <circle cx="41" cy="37" r="20" fill="#fff"/>
+    <path d="M36 27.5 51 37 36 46.5Z" fill="#075495" stroke="#075495" stroke-linejoin="round" stroke-width="1.5"/>
+    <text x="80" y="46" fill="#fff" font-family="'Microsoft YaHei','PingFang SC','Noto Sans CJK SC',sans-serif" font-weight="bold" font-size="25" letter-spacing="1">在线观看《凌工路二号》</text>
+    <path fill="#7ce4ef" opacity=".18" d="M337 74Q364 33 402 36T510 8V74Z"/>
+    <path fill="#074882" opacity=".45" d="M362 74Q392 36 430 41T510 27V74Z"/>
+    <g fill="none" stroke-linecap="round">
+      <path d="M396 54V38M408 54V22M420 54V18M432 54V24M444 54V36M436 54V40M448 54V22M460 54V16M472 54V20M484 54V35" stroke="#afe2f7" stroke-width="1.2"/>
+      <path d="M389 54C400 9 424 0 455 54M427 54C446 5 473-1 493 54" stroke="#ff9675" stroke-width="4.2"/>
+      <path d="M375 54H510" stroke="#edfaff" stroke-width="3.2"/>
+      <path d="M400 61H445M455 61H480M431 66H465" stroke="#a1e2f8" stroke-width="1.6"/>
+    </g>
+  </g>
+</svg>
